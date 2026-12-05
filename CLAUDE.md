@@ -133,7 +133,7 @@ KANNU_RELAY_TESTS=1 KANNU_TEST_RELAYS=wss://relay.primal.net \
 - Native only: "no flutter. native only" (Akira, 2026-12-05). Each platform's app uses that
   platform's own toolkit. No cross-platform UI toolkit, no web view shell.
 - Chat, groups and identity come from MDK's MarmotKit, the same version on every platform. Voice
-  and screen sharing come from LiveKit's native library of each platform.
+  and screen sharing run device to device on WebRTC, with no call server.
 - Nothing leaves a device unencrypted for anyone but the group: messages, call keys, call
   signalling and locations all travel inside the Marmot group.
 - The app's name is Kannu. The folder, the repository and identifiers are lowercase `kannu`.

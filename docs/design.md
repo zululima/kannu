@@ -30,13 +30,14 @@ Akira's words:
 | Android | Kotlin and Compose, MarmotKit for Android | [2] |
 | Linux | A native app on Marmot C; toolkit not decided | [3] |
 | Windows | No app planned | Claude, 2026-12-05 |
-| Voice and screen sharing | LiveKit: its server, self-hosted, and its native client libraries | [4] [5] [6] |
-| Call encryption | End to end, with keys the app supplies to LiveKit's key provider | [7] |
-| Call keys | Each device makes a random key per call and sends it inside the Marmot group as a custom event; every device makes a new key when a member joins or leaves | Claude, 2026-12-05 |
+| Voice and screen sharing | WebRTC, device to device: each device in a call connects directly to every other one, with no call server (Akira, 2026-12-05: "livekit server? cant we do that serverless?", then "Yes, go serverless") | [4] [5] [6] |
+| Call encryption | WebRTC's own encryption of each direct link. The two devices exchange the link's certificate fingerprints inside the Marmot group, so only a member can be at the other end | Claude, 2026-12-05 |
+| Call size | About 4 to 6 people: every device uploads to every other one, and a screen share is encoded once per viewer | Claude's judgement, 2026-12-05, not measured |
+| Call setup | Offers, answers, network candidates and certificate fingerprints are custom events in the group | Claude, 2026-12-05 |
 | Call signalling | "A call started", "joined" and "left" are custom events in the group | [2] |
 | Live map | Location updates are custom events in the group, sent after a significant move, as Mismeet sends them | Claude, 2026-12-05 |
 
-Why the call keys travel as custom events: MDK's function that derives extra keys from a group,
+Why call setup travels as custom events and no key is derived from the group: MDK's function that derives extra keys from a group,
 `safe_export_secret`, is in its Rust crate `marmot-app` but not in the Swift and Kotlin bindings
 (checked at MDK commit 24480770b, 2026-12-05, and in the Swift bindings of MarmotKit 0.21.0, the
 release the app uses, the same day). A custom event is encrypted by the group like any message, so
@@ -121,16 +122,16 @@ A Swift app on Akira's Mac and iPhone XR (iOS 18):
 - a voice room for the group, encrypted end to end;
 - screen sharing from the Mac, watched on the iPhone.
 
-The LiveKit server runs on the Mac in this round, reachable on the home network only.
+Calls run on the home network in this round, where devices reach each other directly.
 
 Missing after round one: the live map, the Android app, the Linux app, screen sharing from the
-iPhone, ringing and notifications for calls, a call server reachable from outside the home
-network, store releases.
+iPhone, ringing and notifications for calls, a relay for network pairs that cannot connect
+directly, store releases.
 
 ## Open
 
 - Which relays Kannu uses. One relay run by one company carries every invitation today. The
-  choices: a relay of Kannu's own beside the call server, White Noise's relays if the Internet
+  choices: a relay of Kannu's own, White Noise's relays if the Internet
   Privacy Foundation agrees, or Primal's alone.
 - How the iPhone app gets its provisioning profile. The Mac app is signed with Akira's own team
   and runs; the iPhone build stops at "No Account for Team" (docs/development.md).
@@ -138,18 +139,22 @@ network, store releases.
 - Whether a call key or a location update should stay in each member's message database, where
   MarmotKit stores a custom event like a message. Not checked: how to keep one out or remove it.
 - The toolkit of the Linux app.
-- The licence. Mismeet is AGPL-3.0-or-later with an app store exception; MDK is MIT; LiveKit's
-  server and client libraries are Apache-2.0. White Noise's Mac and iPhone apps are AGPL-3.0;
+- The licence. Mismeet is AGPL-3.0-or-later with an app store exception; MDK is MIT; the
+  WebRTC builds for Apple platforms and Android are MIT [5] [6]. White Noise's Mac and iPhone apps are AGPL-3.0;
   Kannu holds no code of theirs.
 - Whether the GitHub repository is public or private. None exists yet.
-- Who hosts the call server after round one, and how a group names its server.
-- Not checked: screen sharing from a Mac with LiveKit's Swift library. LiveKit's docs describe it
-  for iPhone.
+- Which relay serves network pairs that cannot connect directly, such as a phone on mobile data
+  [4], and how a group names it. Not checked: whether Akira's iPhone on mobile data reaches the
+  Mac directly.
+- Not checked: screen capture on the Mac feeding a WebRTC video track.
 
 ## Background
 
 - Encrypted Discord-style communities already run on Nostr: Soapbox's Armada on the Concord
   protocol, with LiveKit voice encrypted on each device [8]. Kannu does not compete there.
+  Armada also makes peer-to-peer calls over iroh, a library for direct links with public
+  fallback relays [8] [7]. For Kannu it is a candidate for the fallback relay, not the call
+  engine: it carries data only.
 - MLS suits small groups: every join or leave is a change all members process. The Marmot spec
   sets no member limit, and one invite fits about 1,900 members [9].
 - Discord's own calls work the same way as Kannu's: keys from the group, audio encrypted on each
@@ -160,10 +165,10 @@ network, store releases.
 1. https://github.com/marmot-protocol/mdk
 2. https://github.com/marmot-protocol/mdk/blob/marmotkit-v0.21.0/crates/marmot-uniffi/README.md
 3. https://github.com/marmot-protocol/mdk/blob/master/crates/marmot-c/README.md
-4. https://github.com/livekit/livekit
-5. https://github.com/livekit/client-sdk-swift
-6. https://github.com/livekit/client-sdk-android
-7. https://docs.livekit.io/transport/encryption/start.md
+4. https://webrtc.org/getting-started/turn-server
+5. https://github.com/livekit/webrtc-xcframework
+6. https://github.com/webrtc-sdk/android
+7. https://github.com/n0-computer/iroh
 8. https://github.com/soapbox-pub/armada/blob/main/README.md
 9. https://github.com/marmot-protocol/marmot/blob/master/transports/nostr.md#nip-44-and-event-size
 10. https://discord.com/blog/meet-dave-e2ee-for-audio-video

@@ -2,7 +2,7 @@
 
 One private space for a small group: encrypted chat, a voice room, screen sharing and a live map,
 on computer and phone. Chat and groups run on [Marmot](https://github.com/marmot-protocol/marmot),
-calls on [LiveKit](https://github.com/livekit/livekit), encrypted end to end.
+calls go device to device on WebRTC, encrypted end to end.
 
 Encrypted group chat is built for Mac and iPhone; voice, screen sharing and the map are not.
 [docs/design.md](docs/design.md) has the decisions, the order of work and what the first round
