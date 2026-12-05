@@ -1,0 +1,14 @@
+.DS_Store
+apple/Kannu.xcodeproj/
+apple/build/
+apple/.team-id
+apple/.device-id
+android/local.properties
+android/.gradle/
+android/.kotlin/
+android/build/
+android/*/build/
+*.jks
+*.keystore
+*.p12
+*.p8
