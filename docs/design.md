@@ -33,8 +33,8 @@ Akira's words:
 | Voice and screen sharing | WebRTC, device to device: each device in a call connects directly to every other one, with no call server (Akira, 2026-12-05: "livekit server? cant we do that serverless?", then "Yes, go serverless") | [4] [5] [6] |
 | Call encryption | WebRTC's own encryption of each direct link. The two devices exchange the link's certificate fingerprints inside the Marmot group, so only a member can be at the other end | Claude, 2026-12-05 |
 | Call size | About 4 to 6 people: every device uploads to every other one, and a screen share is encoded once per viewer | Claude's judgement, 2026-12-05, not measured |
-| Call setup | Offers, answers, network candidates and certificate fingerprints are custom events in the group | Claude, 2026-12-05 |
-| Call signalling | "A call started", "joined" and "left" are custom events in the group | [2] |
+| Call setup | An offer and an answer per pair of devices are custom events in the group, each a complete session description with its network candidates and its certificate fingerprint. [The voice room](#the-voice-room) has the events and the rules | Claude, 2026-12-05 |
+| Call signalling | Joining and leaving a group's voice room are custom events in the group. Nothing announces a call and nothing rings | Claude, 2026-12-05 |
 | Live map | Location updates are custom events in the group, sent after a significant move, as Mismeet sends them | Claude, 2026-12-05 |
 
 Why call setup travels as custom events and no key is derived from the group: MDK's function that derives extra keys from a group,
@@ -50,7 +50,8 @@ kind-1111 thread message [2]. Two things follow for the later slices (Claude, 20
 - A custom event is a row in the conversation like a message, so the chat view draws only the
   kinds it knows, kind 9 text and the group's own notices, and skips the rest.
 - Sent through the app's client, an event of kind 4242 reached the other member's event stream
-  over public relays in the relay test. No call key or location update has been sent yet.
+  over public relays in the relay test. The voice room's events travel the same way since the
+  second slice. No location update has been sent yet.
 
 ## The Mac and iPhone app
 
@@ -63,7 +64,7 @@ Decided while building chat, the first slice. All rows: Claude, 2026-12-05.
 | Project | XcodeGen spec `apple/project.yml`, Swift 6, as in Mismeet | The project file is generated, so it is never merged by hand |
 | MarmotKit | Release 0.21.0, pinned by checksum: its binary for each platform, its generated Swift and its privacy manifest, in the local package `KannuCore` | The way its distribution guide gives for a Swift package [11] |
 | Where MarmotKit is used | One object, `KannuClient`, behind the protocol `ChatService`. Views and view models never import MarmotKit | View models are tested against a fake, with no relay and no keychain |
-| Group events | One stream in, `groupEvents()`, and one call out, `sendGroupEvent`, both on `ChatService` | Call keys, call signalling and location updates all travel this way |
+| Group events | One stream in, `groupEvents()`, and one call out, `sendGroupEvent`, both on `ChatService` | The voice room's events and location updates travel this way |
 | Storage | MarmotKit's databases under `Application Support/Kannu/marmot`, kept out of backups. The app keeps no store of its own | A second store drifts from the first. The database keys stay on the device, so a restored copy could not be read |
 | Account keys | In the system keychain, through MarmotKit, under the service `app.kannu` | MarmotKit's default on both platforms [2] |
 | Services | MarmotKit's neutral settings: none of White Noise's media, picture, ranking or recovery services. A new group is text only until Kannu names a media server | Nothing falls back to another project's servers [2] |
@@ -106,6 +107,195 @@ kinds Marmot needs, the KeyPackage (30443), the wrapped invitation (1059) or the
 White Noise's relays are run by the Internet Privacy Foundation, and their information document
 calls them "not a general-purpose Nostr relay", so Kannu does not use them unasked.
 
+## The voice room
+
+Built for Mac and iPhone as the second slice. Every rule and row in this section: Claude,
+2026-12-05, on Akira's decision of the same day that calls run device to device with no call
+server. Android and Linux implement the same events and rules.
+
+A group has one voice room. A device that joins it opens one direct WebRTC link to every other
+device in it and sends its microphone over each. A device is in one room at a time.
+
+### Events
+
+Each event is a custom Marmot event in the group, sent with MarmotKit's `sendCustomEvent`: no
+tags, and a JSON object as its content. The group encrypts it like a message, so every member's
+device reads it, in the room or not, and nobody else does.
+
+| Kind | Name | Sent | Fields |
+| --- | --- | --- | --- |
+| 4810 | join | once, when the device has entered the room | `v`, `session` |
+| 4811 | leave | when the device leaves the room | `v`, `session` |
+| 4812 | offer | to open a link to one device | `v`, `session`, `to`, `link`, `sdp` |
+| 4813 | answer | once, by the device an offer names | `v`, `session`, `to`, `link`, `sdp` |
+
+| Field | Value |
+| --- | --- |
+| `v` | 1. A device ignores an event with any other value |
+| `session` | The sending device's name for this stay in the room: 16 lowercase hex digits from 8 random bytes, new at every join |
+| `to` | The device the event is for: `{"account": "<its account's public key in hex>", "session": "<its session>"}` |
+| `link` | The link's name: 16 lowercase hex digits, picked by the offering device. The answer repeats it |
+| `sdp` | The WebRTC session description, complete: the device first waits for its network candidates, 2 seconds at most, so no candidate travels as an event of its own. 32768 bytes at most |
+
+A join reads `{"session":"3f9a02c41be07d55","v":1}`.
+
+The kinds are four numbers MarmotKit keeps for nothing of its own: `sendCustomEvent` refuses a
+kind it reserves, and the relay test sent all four. The table of kinds in the Nostr NIPs
+repository lists none of them [14]. The events carry no tags, so nothing in them can pass for a
+mention.
+
+### Rules
+
+A device in a room is the pair of its account and its session. The account is the event's sender
+as MarmotKit reports it. The session is the device's own claim.
+
+What a device ignores:
+
+- an event it cannot parse, and an event of its own account under a session it used itself;
+- an event whose sender is not a member of the group now. The device asks MarmotKit for the
+  members when it joins, again when a sender is not among them, and again at every change of the
+  group, when it closes its links to accounts that are members no longer. Removed itself, it ends
+  its call;
+- a join, an offer or an answer whose sender's timestamp is more than 60 seconds from its own
+  clock, earlier or later. A device that comes online hours later starts nothing from what it
+  missed, and two devices whose clocks differ by more than that cannot call each other;
+- a join, an offer or an answer of a session whose leave it has already received, since relays
+  keep no order.
+
+What a device in the room does:
+
+- Any other event of a device shows that the device is in the room. A device with no link to it
+  opens one and sends an offer. So of two devices, the one already in the room offers to the one
+  whose join it receives, and a join lost on the way is made up for by that device's next event.
+- It answers an offer that names it in `to`, and no other.
+- Two devices that join at the same moment both offer. Then the offer of the lower device stands:
+  the higher one closes its own link and answers. Lower is the smaller account, compared as the
+  bytes of its hex, and between two devices of one account the smaller session.
+- An offer with a new `link` from a device replaces the link to it, unless the receiver's own
+  offer to that device stands by the rule before: still unanswered, not failed, and the receiver
+  the lower of the two.
+- It takes an answer only from the device its offer named, carrying that offer's `link`, and only
+  while the offer is unanswered.
+- At a leave it closes the link to that device.
+- A link that has not connected 30 seconds after it was opened has failed, and so has one WebRTC
+  gives up on. A failed link is shown and not tried again. Leaving and joining anew, as a new
+  session, makes every device offer again.
+
+One account in the room on two devices is two devices like any other two: they link to each
+other and to everyone else, and each shows the other as its own account on another device.
+
+A device outside the room keeps the same record of who joined and left, for the events that
+arrive while the app runs. It is a hint: a device that dropped out without a leave stays on it.
+
+A join costs one event, then an offer and an answer for each device already in the room. A leave
+costs one.
+
+Each link carries one audio stream each way. Mute stops the sound, not the link: the device
+sends silence and keeps its microphone open.
+
+### What is authenticated
+
+- The account behind every event. MarmotKit reports the sender from the MLS credential that
+  OpenMLS verified for the message (`member_id_of_processed_message` in
+  `crates/cgka-engine/src/identity.rs` at the 0.21.0 tag), and the device checks that account
+  against the group's members.
+- The certificate at the other end of a link. A session description carries the fingerprint of
+  the certificate its device made for the link, and WebRTC completes a link only with the holder
+  of that certificate's key. The description arrives in an authenticated event, so a link ends at
+  a device that holds a member's key, and the room lists that member for it. Tested: with one
+  digit of the fingerprint changed, in the answer or in the offer, the deceived device's link
+  fails and neither device receives audio.
+- So nobody outside the group can open, read or alter a link, a relay included, and no member
+  can pose as another or listen without being listed.
+
+What is not authenticated:
+
+- Which device of an account sent an event. MarmotKit names the account only: its received
+  message has a `sender` and no device, and its README lists members as accounts with a count of
+  devices [2]. Any device that holds the account's key in the group can join as that account,
+  under any session.
+- The timestamp. It is the sender's own clock, so a member can make an old event of theirs look
+  fresh, which gains them nothing a new event would not.
+- Who is in the room, for a device outside it: the hint above.
+
+What every member of the group learns, in the room or not: who joins and leaves and when, and the
+network addresses in each description, which are the device's addresses on its own network and,
+through the STUN server, the address its router shows the internet.
+
+Not checked: whether MarmotKit compares the public key written inside an event with the MLS
+sender; which DTLS version and ciphers the WebRTC build negotiates; what a relay can tell a
+call's events from a chat's by, such as their size and timing.
+
+### The Mac and iPhone build
+
+| Part | Decision | Why |
+| --- | --- | --- |
+| WebRTC build | `livekit/webrtc-xcframework` 150.7871.10 [5], a binary target of `KannuCore` pinned by the checksum of its archive | See below |
+| Where WebRTC is used | One file, `Calls/WebRTCCallEngine.swift`, behind the protocol `CallEngine`. The room's rules are in `VoiceRoomModel` | The rules are tested against a fake engine, and another WebRTC build replaces one file |
+| Candidates | Only UDP. A description goes out when candidate gathering is done, or after 2 seconds with those found | One offer and one answer per pair. Where the STUN server does not answer, a description probably waits the whole 2 seconds: not measured |
+| STUN server | `stun:stun.cloudflare.com:3478`, in `KannuConfiguration.defaultStunServers` | Two devices behind different routers can try to reach each other. Open, see below |
+| Session | A new random one at every join, never stored | MarmotKit names no device, and an event for an earlier stay in the room finds nobody |
+| Where the room lives | One `VoiceRoomModel` for the account, beside the chat list | A call goes on while another chat is open, and on the iPhone while the chat list is |
+| Microphone | Asked for at the first join. Refused, the device does not join and says why | Nobody sits in a room unheard without knowing |
+| iPhone audio | Play and record, voice chat mode, the speaker unless a headset is connected, Bluetooth hands-free allowed. Background mode `audio`, so a call goes on with the screen locked | Claude's judgement: a room people drop into is used hands-free. Not run on an iPhone |
+| Mac sandbox | Entitlements for audio input and, beside outgoing connections, for incoming ones | A link receives the other device's packets on a port it opened, and the sandbox profile allows packets in only with `network.server` (`network-server` in `/System/Library/Sandbox/Profiles/appsandbox-common.sb`). Not checked on a signed build whether a link connects without it |
+| Local network | A usage text for the local network on both platforms | Two devices at home link over the local network, which the iPhone lets an app use only after asking. From Apple's documentation of `NSLocalNetworkUsageDescription` as remembered, not read today |
+| Permission texts | In `InfoPlist.xcstrings`, with the same English in `project.yml` | Finnish is added to the catalog like every other text |
+
+Why LiveKit's build of WebRTC and not `stasel/WebRTC` [12], both read on 2026-12-05:
+
+| | `livekit/webrtc-xcframework` | `stasel/WebRTC` |
+| --- | --- | --- |
+| Newest release | 150.7871.10 of 2026-12-04, one a week before it | 158.0.0 of 2026-11-18, two in the month before it |
+| Source | `webrtc-sdk/webrtc`, WebRTC with LiveKit's changes | Google's WebRTC, by its README with no changes |
+| Licence | Repository MIT, the framework WebRTC's BSD | Build scripts BSD, the framework WebRTC's BSD |
+| Platforms | iOS 13, macOS 10.15, device and simulator, Apple silicon and Intel | iOS 15, macOS 12, the same slices |
+| Download | 687 MB, most of it debug symbols for eight platforms. The Mac framework is 29 MB, the iPhone one 12 MB | 46 MB |
+
+LiveKit's was chosen for its audio. Its audio module runs on AVAudioEngine and has a mode with
+no audio device at all, `setManualRenderingMode`, so the tests here send real audio packets
+between two engines without touching the microphone. The same fork is published for Android [6],
+so both platforms can run one WebRTC. Against it: the download, which SwiftPM and Xcode each
+fetch and unpack to 2.1 GB, more code than Google's own in the call path, and class names with
+the prefix `LKRTC`. Not tried: `stasel/WebRTC` itself, whose factory takes an audio device an app
+writes.
+
+What the STUN server learns: the address and port a device's router shows the internet, each time
+the device opens a link, and so when it joins a room and about how many devices are there.
+Nothing of the group, the accounts or the call. That is how WebRTC gathers candidates as Claude
+knows it; the tests ask no STUN server, so it is not measured. Cloudflare's documentation lists
+the address among its service addresses [13]. The page prices the relay beside it and states no
+price and no terms for STUN alone. Not checked: whether an app may use it without a Cloudflare
+account.
+
+### What the tests showed
+
+On 2026-12-05, on the Mac. The engines in every test ran without an audio device and offered
+loopback addresses only.
+
+- Two engines in one process linked, and each had sent and received 21 audio packets, 0.6
+  seconds after the test began. The offer was 1341 bytes with 2 candidates, the answer about
+  1300. The Mac's default microphone was not running before or during, by CoreAudio's
+  `kAudioDevicePropertyDeviceIsRunningSomewhere`. The same test passes on the iPhone simulator.
+- Three devices that joined in the same moment, each with the room's model over a real engine and
+  the group a table in memory, all linked to both others, six runs out of six.
+- Over `relay.primal.net`, two new accounts in one process: Bob's device saw Alice join, both
+  devices reported the link connected within a second of Bob's join, audio packets arrived at
+  both, and Alice's device dropped the link when Bob left. The whole test took 9.5 seconds.
+  MarmotKit did not hand a device its own join back.
+
+Not tested: sound from a microphone to a speaker, anything on a real iPhone, a link between
+two machines over a real network, the STUN server, and the signed Mac app in its sandbox.
+
+### Not built
+
+- A second try for a failed link, and a new path when a device changes network. The person
+  leaves and joins again.
+- A leave when the app quits or loses its network: the others see the link fail.
+- Ringing, notifications and CallKit.
+- Who is speaking, who is muted, and a choice of microphone and speaker.
+- The relay for pairs of networks that cannot connect directly.
+
 ## Order of work
 
 1. Mac and iPhone, in Swift.
@@ -126,7 +316,7 @@ Calls run on the home network in this round, where devices reach each other dire
 
 Missing after round one: the live map, the Android app, the Linux app, screen sharing from the
 iPhone, ringing and notifications for calls, a relay for network pairs that cannot connect
-directly, store releases.
+directly, store releases, and what [The voice room](#the-voice-room) lists as not built.
 
 ## Open
 
@@ -136,11 +326,22 @@ directly, store releases.
 - How the iPhone app gets its provisioning profile. The Mac app is signed with Akira's own team
   and runs; the iPhone build stops at "No Account for Team" (docs/development.md).
 - Where pictures and files go. With no media server named, a new group is text only [2].
-- Whether a call key or a location update should stay in each member's message database, where
-  MarmotKit stores a custom event like a message. Not checked: how to keep one out or remove it.
+- Whether the voice room's events and location updates should stay in each member's message
+  database, where MarmotKit stores a custom event like a message. Every join leaves a join there,
+  and an offer and an answer of about 1.3 kB each for every device already in the room. Not
+  checked: how to keep one out or remove it.
+- Which STUN server the apps ask, Akira's call. The default is Cloudflare's, see
+  [The voice room](#the-voice-room). The choices: a. Cloudflare's; b. Google's
+  `stun.l.google.com:19302`, which most WebRTC examples use and for which no documentation page
+  was looked for; c. none, so calls connect only where the devices' own addresses reach each
+  other, as on one home network; d. a server of Kannu's own, together with the relay below.
+- Not checked: whether the signed, sandboxed Mac app connects a link, and whether the Mac asks
+  for the local network as the iPhone does.
 - The toolkit of the Linux app.
-- The licence. Mismeet is AGPL-3.0-or-later with an app store exception; MDK is MIT; the
-  WebRTC builds for Apple platforms and Android are MIT [5] [6]. White Noise's Mac and iPhone apps are AGPL-3.0;
+- The licence. Mismeet is AGPL-3.0-or-later with an app store exception; MDK is MIT. The
+  repository of the WebRTC build for Apple platforms is MIT [5], and the framework in it carries
+  WebRTC's own licence, BSD with three clauses (the `LICENSE` file inside the framework archive);
+  the Android build's licence [6] is not checked. White Noise's Mac and iPhone apps are AGPL-3.0;
   Kannu holds no code of theirs.
 - Whether the GitHub repository is public or private. None exists yet.
 - Which relay serves network pairs that cannot connect directly, such as a phone on mobile data
@@ -173,3 +374,6 @@ directly, store releases.
 9. https://github.com/marmot-protocol/marmot/blob/master/transports/nostr.md#nip-44-and-event-size
 10. https://discord.com/blog/meet-dave-e2ee-for-audio-video
 11. https://github.com/marmot-protocol/mdk/blob/marmotkit-v0.21.0/crates/marmot-uniffi/DISTRIBUTION.md
+12. https://github.com/stasel/WebRTC
+13. https://developers.cloudflare.com/realtime/turn/
+14. https://github.com/nostr-protocol/nips/blob/master/README.md#event-kinds

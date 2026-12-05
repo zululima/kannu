@@ -127,6 +127,76 @@ struct RelayIntegrationTests {
             return message.kind == GroupMessage.chatKind && message.content == fromAlice
         })
         #expect(await bobView.value?.messages.contains { $0.content == .text("{\"probe\":true}") } != true)
+
+        try await voiceRoom(
+            alice: alice, bob: bob, aliceAccount: aliceAccount, bobAccount: bobAccount, groupID: groupID, log: log)
+        #expect(await bobView.value?.messages.contains {
+            if case .text(let text) = $0.content { text.contains("\"session\"") } else { false }
+        } != true)
+    }
+
+    /// Both accounts join the group's voice room. The signalling goes through the group over
+    /// the relays; the engines run without an audio device and link over loopback, as both
+    /// are in this process.
+    private func voiceRoom(
+        alice: KannuClient, bob: KannuClient, aliceAccount: Account, bobAccount: Account, groupID: String,
+        log: StageLog
+    ) async throws {
+        let members = try await bob.members(ofGroup: groupID, account: bobAccount)
+        #expect(Set(members.map(\.id)) == [aliceAccount.id, bobAccount.id])
+        let ownEvents = Collected(await alice.groupEvents())
+
+        let options = WebRTCCallEngine.Options(stunServers: [], audio: .silent, loopbackOnly: true)
+        let aliceEngine = WebRTCCallEngine(options: options)
+        let bobEngine = WebRTCCallEngine(options: options)
+        let (aliceRoom, bobRoom) = await MainActor.run {
+            (
+                VoiceRoomModel(account: aliceAccount, service: alice, engine: aliceEngine),
+                VoiceRoomModel(account: bobAccount, service: bob, engine: bobEngine)
+            )
+        }
+        let observing = [Task { await aliceRoom.observe() }, Task { await bobRoom.observe() }]
+        defer { observing.forEach { $0.cancel() } }
+        try await Task.sleep(for: .seconds(1))
+
+        await aliceRoom.join(groupID: groupID)
+        #expect(await aliceRoom.joinedGroupID == groupID)
+        try await waitUntil("Bob's device sees Alice in the voice room") {
+            await bobRoom.seen[groupID]?.map(\.id.accountID) == [aliceAccount.id]
+        }
+        log.stage("Alice joined the voice room and Bob's device saw it")
+
+        await bobRoom.join(groupID: groupID)
+        #expect(await bobRoom.joinedGroupID == groupID)
+        log.stage("Bob joined the voice room")
+        try await waitUntil("both devices report the link connected") {
+            let atAlice = await aliceRoom.participants.map(\.link)
+            let atBob = await bobRoom.participants.map(\.link)
+            return atAlice == [.connected] && atBob == [.connected]
+        }
+        log.stage("offer and answer crossed the relays and both devices report the link connected")
+        #expect(await aliceRoom.participants.map(\.id.accountID) == [bobAccount.id])
+        #expect(await bobRoom.participants.map(\.id.accountID) == [aliceAccount.id])
+        #expect(await aliceRoom.participants.first?.name?.isEmpty == false)
+
+        let aliceLink = try #require(await aliceEngine.openLinks.first)
+        let bobLink = try #require(await bobEngine.openLinks.first)
+        try await waitUntil("audio packets arrive at both devices") {
+            let atAlice = await aliceEngine.audioCounters(link: aliceLink)?.packetsReceived ?? 0
+            let atBob = await bobEngine.audioCounters(link: bobLink)?.packetsReceived ?? 0
+            return atAlice > 20 && atBob > 20
+        }
+        log.stage("audio packets arrive at both devices")
+        let echoed = await ownEvents.values.contains {
+            guard case .message(let message) = $0.payload else { return false }
+            return message.kind == CallSignal.joinKind && message.senderID == aliceAccount.id
+        }
+        log.stage("MarmotKit handed Alice's device its own join back: \(echoed)")
+
+        await bobRoom.leave()
+        try await waitUntil("Alice's device sees Bob leave") { await aliceRoom.participants.isEmpty }
+        log.stage("Bob left and Alice's device dropped the link")
+        await aliceRoom.leave()
     }
 
     @Test(.timeLimit(.minutes(5)))

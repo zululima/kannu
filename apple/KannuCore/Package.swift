@@ -8,6 +8,12 @@ let marmotKitChecksumIOS = "df388b87f57490eaae2b9cbd1d8ffd7fea9a4fe9ae4101ef0f90
 let marmotKitChecksumMacOS = "0012fdd749e734169e1aa0bec69a1476544d4900c6e3bf155b005f5fd28afc3d"
 let marmotKitRelease = "https://github.com/marmot-protocol/mdk/releases/download/marmotkit-v\(marmotKitVersion)"
 
+// WebRTC as livekit/webrtc-xcframework builds it: one dynamic framework for iPhone and Mac, its
+// classes prefixed LKRTC. docs/design.md says why this build; only Calls/WebRTCCallEngine.swift
+// imports it.
+let webRTCVersion = "150.7871.10"
+let webRTCChecksum = "8a521ec9ce843b143310c92260077717d3ddb4df82c21f3d99da92c455b7dd60"
+
 let package = Package(
     name: "KannuCore",
     platforms: [
@@ -28,6 +34,11 @@ let package = Package(
             url: "\(marmotKitRelease)/MarmotKitFFI-macos-\(marmotKitVersion).xcframework.zip",
             checksum: marmotKitChecksumMacOS
         ),
+        .binaryTarget(
+            name: "LiveKitWebRTC",
+            url: "https://github.com/livekit/webrtc-xcframework/releases/download/\(webRTCVersion)/LiveKitWebRTC.xcframework.zip",
+            checksum: webRTCChecksum
+        ),
         .target(
             name: "MarmotKit",
             dependencies: [
@@ -42,7 +53,7 @@ let package = Package(
                 .linkedFramework("SystemConfiguration", .when(platforms: [.macOS])),
             ]
         ),
-        .target(name: "KannuCore", dependencies: ["MarmotKit"]),
+        .target(name: "KannuCore", dependencies: ["MarmotKit", "LiveKitWebRTC"]),
         .testTarget(name: "KannuCoreTests", dependencies: ["KannuCore"]),
     ]
 )

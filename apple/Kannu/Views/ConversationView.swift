@@ -3,11 +3,13 @@ import SwiftUI
 
 struct ConversationView: View {
     let service: any ChatService
+    let voice: VoiceRoomModel
     @State private var model: ConversationModel
     @State private var showsInvite = false
 
-    init(account: Account, groupID: String, service: any ChatService) {
+    init(account: Account, groupID: String, service: any ChatService, voice: VoiceRoomModel) {
         self.service = service
+        self.voice = voice
         _model = State(initialValue: ConversationModel(account: account, groupID: groupID, service: service))
     }
 
@@ -27,6 +29,11 @@ struct ConversationView: View {
         .defaultScrollAnchor(.bottom)
         .overlay {
             if model.conversation == nil { ProgressView() }
+        }
+        .safeAreaInset(edge: .top) {
+            if model.conversation?.isInvitation == false {
+                VoiceRoomBar(voice: voice, groupID: model.groupID)
+            }
         }
         .safeAreaInset(edge: .bottom) { composer }
         .navigationTitle(model.conversation?.title.text ?? Text(verbatim: ""))

@@ -9,6 +9,8 @@ extension KannuError {
         case .invalidSecretKey: "That is not a secret key. It starts with nsec1."
         case .accountAlreadyOnDevice: "This key is already on this device."
         case .notReady: "Kannu is still catching up. Try again in a moment."
+        case .microphoneDenied:
+            "Kannu may not use the microphone. Allow it in the system's privacy settings, then join again."
         case .other(let details): "Something went wrong: \(details)"
         }
     }
@@ -68,6 +70,31 @@ extension MemberEntry.Problem {
         case .notAKey: "That is not a public key. Paste an npub."
         case .isYourself: "That is your own key."
         case .alreadyListed: "That key is already on the list."
+        }
+    }
+}
+
+extension VoiceRoomModel.Participant {
+    var displayName: String {
+        if isOwnAccount { return String(localized: "You, on another device") }
+        return name ?? String(localized: "A member")
+    }
+}
+
+extension CallLinkState {
+    var text: LocalizedStringKey {
+        switch self {
+        case .connecting: "Connecting"
+        case .connected: "Connected"
+        case .failed: "Could not connect"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .connecting: "ellipsis"
+        case .connected: "checkmark"
+        case .failed: "exclamationmark.triangle"
         }
     }
 }

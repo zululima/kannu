@@ -26,6 +26,7 @@ targets:
       - path: Kannu
         excludes:
           - "*.entitlements"
+          - "*.plist"
     dependencies:
       - package: KannuCore
     settings:
@@ -41,6 +42,11 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.social-networking
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Kannu uses the microphone while you are in a voice room, so the others there hear you.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Kannu connects a call straight to the devices of the others in the voice room, also when they are on your own network.
+        # Xcode generates no UIBackgroundModes from a build setting, so the iPhone app adds this
+        # file's keys to its generated Info.plist.
+        "INFOPLIST_FILE[sdk=iphone*]": Kannu/Kannu-iOS.plist
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Kannu/Kannu-macOS.entitlements
         ENABLE_HARDENED_RUNTIME: YES
 schemes:

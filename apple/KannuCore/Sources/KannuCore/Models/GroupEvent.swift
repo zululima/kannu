@@ -1,7 +1,7 @@
 import Foundation
 
 /// Something that happened in a group, as `ChatService.groupEvents()` delivers it. Chat text,
-/// and later call keys, call signalling and location updates, all arrive as `message`.
+/// the voice room's events and later location updates all arrive as `message`.
 public struct GroupEvent: Sendable, Equatable {
     public enum Payload: Sendable, Equatable {
         case message(GroupMessage)

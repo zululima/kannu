@@ -25,6 +25,17 @@ actor FakeChatService: ChatService {
     private var chatFeeds: [AsyncThrowingStream<[Chat], Error>.Continuation] = []
     private var conversationFeeds: [AsyncThrowingStream<Conversation, Error>.Continuation] = []
     private var signInFeeds: [AsyncStream<SignInProgress>.Continuation] = []
+    private var eventFeeds: [AsyncStream<GroupEvent>.Continuation] = []
+    private(set) var sentEvents: [SentEvent] = []
+    var groupMembers: [String: [GroupMember]] = [:]
+    /// Carries what this account sends to the other accounts of a test.
+    var hub: FakeGroupHub?
+
+    struct SentEvent: Equatable {
+        var kind: UInt64
+        var content: String
+        var groupID: String
+    }
 
     func set(accounts: [Account]) { storedAccounts = accounts }
     func set(setupStates: [AccountSetupState]) { self.setupStates = setupStates }
@@ -33,12 +44,18 @@ actor FakeChatService: ChatService {
     func set(memberOutcomes: [MemberOutcome.Status]) { self.memberOutcomes = memberOutcomes }
     func set(failure: KannuError?) { self.failure = failure }
     func set(notReadyCount: Int) { self.notReadyCount = notReadyCount }
+    func set(members: [String], ofGroup groupID: String) {
+        groupMembers[groupID] = members.map { GroupMember(id: $0, displayName: $0.capitalized) }
+    }
+    func set(hub: FakeGroupHub) { self.hub = hub }
 
     func push(chats: [Chat]) { chatFeeds.forEach { $0.yield(chats) } }
     func push(conversation: Conversation) { conversationFeeds.forEach { $0.yield(conversation) } }
     func push(signIn: SignInProgress) { signInFeeds.forEach { $0.yield(signIn) } }
     var openChatFeeds: Int { chatFeeds.count }
     var openConversationFeeds: Int { conversationFeeds.count }
+    func push(event: GroupEvent) { eventFeeds.forEach { $0.yield(event) } }
+    var openEventFeeds: Int { eventFeeds.count }
 
     private func failIfAsked() throws {
         if let failure { throw failure }
@@ -153,11 +170,40 @@ actor FakeChatService: ChatService {
         readMarks.append(messageID)
     }
 
+    func members(ofGroup groupID: String, account: Account) async throws -> [GroupMember] {
+        try failIfAsked()
+        return groupMembers[groupID] ?? []
+    }
+
     func sendGroupEvent(
         kind: UInt64, content: String, tags: [[String]], toGroup groupID: String, account: Account
-    ) async throws {}
+    ) async throws {
+        try failIfAsked()
+        sentEvents.append(SentEvent(kind: kind, content: content, groupID: groupID))
+        await hub?.carry(kind: kind, content: content, groupID: groupID, from: account.id)
+    }
 
-    func groupEvents() async -> AsyncStream<GroupEvent> { AsyncStream { _ in } }
+    func groupEvents() async -> AsyncStream<GroupEvent> {
+        AsyncStream { eventFeeds.append($0) }
+    }
+}
+
+/// A group in memory: what one account's service sends reaches every account's event stream,
+/// the sender's own too, as a relay would deliver it.
+actor FakeGroupHub {
+    private var services: [(accountID: String, service: FakeChatService)] = []
+
+    func add(_ service: FakeChatService, for accountID: String) {
+        services.append((accountID, service))
+    }
+
+    func carry(kind: UInt64, content: String, groupID: String, from senderID: String) async {
+        let message = GroupMessage(
+            id: UUID().uuidString, senderID: senderID, kind: kind, content: content, tags: [], sentAt: Date())
+        for (accountID, service) in services {
+            await service.push(event: GroupEvent(accountID: accountID, groupID: groupID, payload: .message(message)))
+        }
+    }
 }
 
 extension Account {

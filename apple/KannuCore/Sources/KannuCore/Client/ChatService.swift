@@ -27,14 +27,16 @@ public protocol ChatService: Sendable {
     func invite(_ members: [Member], toGroup groupID: String, account: Account) async throws -> [MemberOutcome]
     func acceptInvitation(toGroup groupID: String, account: Account) async throws
     func declineInvitation(toGroup groupID: String, account: Account) async throws
+    /// The accounts in the group now, each once however many devices it has there.
+    func members(ofGroup groupID: String, account: Account) async throws -> [GroupMember]
 
     func chats(of account: Account) async throws -> AsyncThrowingStream<[Chat], Error>
     func conversation(inGroup groupID: String, account: Account) async throws -> AsyncThrowingStream<Conversation, Error>
     func sendText(_ text: String, toGroup groupID: String, account: Account) async throws
     func markRead(messageID: String, inGroup groupID: String, account: Account) async throws
 
-    /// Sends an app-defined event to the group, encrypted like any message. Call keys, call
-    /// signalling and location updates go through here.
+    /// Sends an app-defined event to the group, encrypted like any message. The voice room's
+    /// events and location updates go through here.
     func sendGroupEvent(
         kind: UInt64, content: String, tags: [[String]], toGroup groupID: String, account: Account
     ) async throws
@@ -49,6 +51,8 @@ public enum KannuError: Error, Sendable, Equatable {
     case invalidSecretKey
     case accountAlreadyOnDevice
     case notReady
+    /// The person or the system refused Kannu the microphone.
+    case microphoneDenied
     /// MarmotKit's own description, for errors the app has no wording for.
     case other(String)
 }

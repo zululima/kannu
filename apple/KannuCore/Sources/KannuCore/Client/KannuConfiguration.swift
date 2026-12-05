@@ -22,6 +22,11 @@ public struct KannuConfiguration: Sendable, Equatable {
         "wss://purplepag.es",
     ]
     public static let keychainService = "app.kannu"
+    /// Asked by every device at each link of a call for the address its network shows to the
+    /// internet, so two devices behind different routers can try to reach each other. The
+    /// server's operator, Cloudflare, sees that address and nothing of the call. Empty means
+    /// calls connect only where the devices' own addresses reach each other, as at home.
+    public static let defaultStunServers = ["stun:stun.cloudflare.com:3478"]
 
     public init(
         rootPath: String,

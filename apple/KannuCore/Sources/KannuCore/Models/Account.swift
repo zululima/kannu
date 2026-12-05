@@ -36,6 +36,17 @@ public struct Member: Sendable, Identifiable, Equatable {
     }
 }
 
+/// An account in a group, with the name its profile gives it.
+public struct GroupMember: Sendable, Identifiable, Equatable {
+    public let id: String
+    public var displayName: String
+
+    public init(id: String, displayName: String) {
+        self.id = id
+        self.displayName = displayName
+    }
+}
+
 /// Whether an account named in a new group or an invitation could be added.
 public struct MemberOutcome: Sendable, Identifiable, Equatable {
     public enum Status: Sendable, Equatable {

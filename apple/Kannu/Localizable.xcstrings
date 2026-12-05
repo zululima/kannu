@@ -40,6 +40,9 @@
         }
       }
     },
+    "A member" : {
+
+    },
     "A relay did not answer." : {
 
     },
@@ -82,6 +85,12 @@
     "Close" : {
 
     },
+    "Connected" : {
+
+    },
+    "Connecting" : {
+
+    },
     "Continue" : {
 
     },
@@ -92,6 +101,9 @@
 
     },
     "Could not be looked up right now. Try again." : {
+
+    },
+    "Could not connect" : {
 
     },
     "Create" : {
@@ -130,6 +142,9 @@
     "Has not set up Kannu or another Marmot app yet." : {
 
     },
+    "In the room: %@" : {
+
+    },
     "Inbox relays" : {
 
     },
@@ -137,6 +152,12 @@
 
     },
     "Invite" : {
+
+    },
+    "Join" : {
+
+    },
+    "Joining here leaves the voice room you are in." : {
 
     },
     "Kannu" : {
@@ -151,13 +172,22 @@
     "Kannu is still catching up. Try again in a moment." : {
 
     },
+    "Kannu may not use the microphone. Allow it in the system's privacy settings, then join again." : {
+
+    },
     "Kannu publishes nothing for this key before you approve it." : {
 
     },
     "Key for invitations" : {
 
     },
+    "Leave" : {
+
+    },
     "Message" : {
+
+    },
+    "Mute" : {
 
     },
     "Name" : {
@@ -173,6 +203,9 @@
 
     },
     "No other sign-in records were found on the relays that answered." : {
+
+    },
+    "Nobody else is here yet." : {
 
     },
     "Not added" : {
@@ -289,13 +322,22 @@
     "Try again" : {
 
     },
+    "Unmute" : {
+
+    },
     "Unnamed group" : {
 
     },
     "Use Kannu's relays" : {
 
     },
+    "Voice room" : {
+
+    },
     "What was found cannot be used." : {
+
+    },
+    "You, on another device" : {
 
     },
     "You: %@" : {

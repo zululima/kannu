@@ -6,6 +6,7 @@ struct ChatsView: View {
     let service: any ChatService
     let session: SessionModel
     @State private var list: ChatListModel
+    @State private var voice: VoiceRoomModel
     @State private var selection: Chat.ID?
     @State private var showsNewGroup = false
     @State private var showsProfile = false
@@ -15,10 +16,12 @@ struct ChatsView: View {
         self.service = service
         self.session = session
         _list = State(initialValue: ChatListModel(account: account, service: service))
+        _voice = State(initialValue: VoiceRoomModel(account: account, service: service))
     }
 
     var body: some View {
         @Bindable var list = list
+        @Bindable var voice = voice
         NavigationSplitView {
             List(selection: $selection) {
                 if let setup = session.pendingSetup {
@@ -50,7 +53,30 @@ struct ChatsView: View {
                         description: Text("Create a group, or give someone your public key so they can invite you."))
                 }
             }
+            .safeAreaInset(edge: .bottom) {
+                if let groupID = voice.joinedGroupID {
+                    HStack {
+                        Button {
+                            selection = groupID
+                        } label: {
+                            Label {
+                                list.chats.first { $0.id == groupID }?.title.text ?? Text("Voice room")
+                            } icon: {
+                                Image(systemName: "waveform")
+                            }
+                            .lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
+                        VoiceRoomControls(voice: voice)
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .background(.bar)
+                }
+            }
             .navigationTitle("Chats")
+            .navigationSplitViewColumnWidth(min: 280, ideal: 320)
             .toolbar {
                 ToolbarItem {
                     Button("Your key", systemImage: "person.crop.circle") { showsProfile = true }
@@ -61,13 +87,14 @@ struct ChatsView: View {
             }
         } detail: {
             if let selection {
-                ConversationView(account: account, groupID: selection, service: service)
+                ConversationView(account: account, groupID: selection, service: service, voice: voice)
                     .id(selection)
             } else {
                 ContentUnavailableView("Pick a chat", systemImage: "bubble.left")
             }
         }
         .task { await list.observe() }
+        .task { await voice.observe() }
         .sheet(isPresented: $showsNewGroup) {
             NewGroupView(account: account, service: service) { selection = $0 }
         }
@@ -75,6 +102,7 @@ struct ChatsView: View {
             ProfileView(account: account, pendingSetup: session.pendingSetup)
         }
         .errorAlert($list.error)
+        .errorAlert($voice.error)
     }
 }
 

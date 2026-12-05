@@ -70,7 +70,7 @@ enum Mapping {
             canSend: capabilities.canSend, canInvite: capabilities.canInvite)
     }
 
-    /// Nil for a row the chat view does not draw: an app-defined event such as a call key.
+    /// Nil for a row the chat view does not draw: an app-defined event such as a voice room's join.
     static func message(_ record: TimelineMessageRecordFfi, names: [String: String]) -> ChatMessage? {
         guard
             let content = content(

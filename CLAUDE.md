@@ -7,16 +7,20 @@ any work here: a decision changes there first, then in the code.
 ## Layout
 
 - `docs/`: `design.md`, the decisions, the order of work and what is still open.
-- `apple/`: the Swift and SwiftUI app for Mac and iPhone. Chat is built; voice, screen sharing
-  and the map are not.
+- `apple/`: the Swift and SwiftUI app for Mac and iPhone. Chat and the voice room are built;
+  screen sharing and the map are not.
   - `project.yml`: the XcodeGen spec. `Kannu.xcodeproj` is generated from it, git-ignored and
     never edited.
   - `Kannu/`: the app target, SwiftUI views only, one set for both platforms. Every text a person
-    reads is in `Localizable.xcstrings`.
+    reads is in `Localizable.xcstrings`, and the texts of the system's permission questions in
+    `InfoPlist.xcstrings`. `Kannu-macOS.entitlements` is the Mac sandbox, `Kannu-iOS.plist` the
+    Info.plist keys Xcode cannot generate from `project.yml`.
   - `KannuCore/`: a local Swift package with everything that is not a view. `Client/` holds
     `KannuClient`, the one object that talks to MarmotKit, behind the `ChatService` protocol;
-    `Models/` what the views show; `ViewModels/` one model per screen. Its tests need no host app
-    and open no window.
+    `Calls/` the voice room's events and `WebRTCCallEngine`, the one file that imports WebRTC,
+    behind the `CallEngine` protocol; `Models/` what the views show; `ViewModels/` one model per
+    screen, `VoiceRoomModel` with the room's rules among them. Its tests need no host app and
+    open no window.
   - `KannuCore/Sources/MarmotKit/`: MarmotKit's generated Swift and privacy manifest, copied from
     a MarmotKit release. Never edited by hand: `scripts/sync-marmotkit.sh` replaces them.
   - `scripts/`: `draw-icon.swift` draws the app icon, `sync-marmotkit.sh` moves to another
@@ -78,8 +82,8 @@ set -o pipefail && xcodebuild -project apple/Kannu.xcodeproj -scheme Kannu-iOS \
 ```
 
 The relay tests create throwaway accounts on the public relays in
-`KannuConfiguration.defaultRelays`, chat between two of them and sign one in a second time. They
-run only with `KANNU_RELAY_TESTS=1`:
+`KannuConfiguration.defaultRelays`, chat between two of them, link the two in the group's voice
+room and sign one in a second time. They run only with `KANNU_RELAY_TESTS=1`:
 
 ```bash
 KANNU_RELAY_TESTS=1 swift test --package-path apple/KannuCore \
@@ -101,6 +105,12 @@ KANNU_RELAY_TESTS=1 KANNU_TEST_RELAYS=wss://relay.primal.net \
   `KannuCore` against `FakeChatService`; a view holds no logic worth a test.
 - Every test passes `KannuClient` a `MemorySecretStore`. Without one MarmotKit uses the keychain,
   and on the Mac that puts a password dialog on the screen for an unsigned build.
+- Every test passes `WebRTCCallEngine` the options `audio: .silent`, `loopbackOnly: true` and no
+  STUN server, as `WebRTCCallEngineTests.options` does. With the default options a test opens the
+  microphone, which asks for permission where none is given yet, and tells a STUN server the
+  machine's address.
+- The first resolve after a clone, and again the first Xcode build, downloads the WebRTC
+  framework: 687 MB each, 2.1 GB unpacked, into `apple/KannuCore/.build` and `apple/build`.
 - After a change to a text in a view, build the Mac app, then bring the string catalog up to date:
 
   ```bash
@@ -125,8 +135,12 @@ KANNU_RELAY_TESTS=1 KANNU_TEST_RELAYS=wss://relay.primal.net \
 
   Read MarmotKit's guides at the tag of that release, never on `master`.
 - Group events have one way in and one way out: `ChatService.groupEvents()` and
-  `ChatService.sendGroupEvent`. Call keys, call signalling and location updates go through them.
+  `ChatService.sendGroupEvent`. The voice room's events and location updates go through them.
   The chat view skips every event kind it does not draw.
+- The voice room's event kinds, fields and rules are a spec in `docs/design.md` that Android and
+  Linux implement too. Change it there first, then in `CallSignal` and `VoiceRoomModel`.
+- WebRTC is pinned in `apple/KannuCore/Package.swift` by version and checksum. To move it, take
+  both from the `Package.swift` of the new release of `livekit/webrtc-xcframework`.
 
 ## Rules
 
@@ -134,6 +148,7 @@ KANNU_RELAY_TESTS=1 KANNU_TEST_RELAYS=wss://relay.primal.net \
   platform's own toolkit. No cross-platform UI toolkit, no web view shell.
 - Chat, groups and identity come from MDK's MarmotKit, the same version on every platform. Voice
   and screen sharing run device to device on WebRTC, with no call server.
-- Nothing leaves a device unencrypted for anyone but the group: messages, call keys, call
-  signalling and locations all travel inside the Marmot group.
+- Nothing leaves a device unencrypted for anyone but the group: messages, call signalling and
+  locations all travel inside the Marmot group, and a call's sound over links whose certificates
+  the group vouched for.
 - The app's name is Kannu. The folder, the repository and identifiers are lowercase `kannu`.

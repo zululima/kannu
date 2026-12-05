@@ -203,6 +203,18 @@ public actor KannuClient: ChatService {
         }
     }
 
+    public func members(ofGroup groupID: String, account: Account) async throws -> [GroupMember] {
+        let records = try await mapped {
+            try await marmot.groupMembers(accountRef: account.reference, groupIdHex: groupID)
+        }
+        return records.map {
+            GroupMember(
+                id: $0.memberIdHex,
+                displayName: marmot.displayName(accountIdHex: $0.memberIdHex)
+                    ?? marmot.defaultProfilePseudonym(accountIdHex: $0.memberIdHex))
+        }
+    }
+
     // MARK: Chat list and chat
 
     public func chats(of account: Account) async throws -> AsyncThrowingStream<[Chat], Error> {

@@ -7,6 +7,8 @@ What a person does by hand once. The commands that generate the project, build a
 
 - A Mac with Apple silicon. MarmotKit publishes its Mac binary for Apple silicon only.
 - Xcode 27. The app is built with Xcode 27.2; its deployment targets are iOS 18.0 and macOS 15.0.
+- About 6 GB of free disk and a connection for 1.4 GB: the first test run and the first Xcode
+  build each download the WebRTC framework.
 - XcodeGen and xcbeautify, from Homebrew:
 
   ```bash
@@ -34,3 +36,11 @@ printf '<team id>\n' > apple/.team-id && printf '<device id>\n' > apple/.device-
 - On the Mac, MarmotKit keeps each account's key in the login keychain. Not checked: whether a
   signed build reads a key back after a rebuild without a password dialog. No account has been
   made in the app yet.
+
+## Permissions
+
+The first time a device joins a voice room, the system asks whether Kannu may use the
+microphone, and on the iPhone also whether it may reach devices on the local network. Allow
+both, once per device: without the microphone Kannu does not join, and without the local
+network two devices on the same Wi-Fi cannot link. Not checked: whether the Mac asks for the
+local network too.

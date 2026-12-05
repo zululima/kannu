@@ -1,0 +1,30 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSLocalNetworkUsageDescription" : {
+      "comment" : "The system shows this when it asks whether Kannu may reach devices on the local network.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Kannu connects a call straight to the devices of the others in the voice room, also when they are on your own network."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "The system shows this when it asks whether Kannu may use the microphone.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Kannu uses the microphone while you are in a voice room, so the others there hear you."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
