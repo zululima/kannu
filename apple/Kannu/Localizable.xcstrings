@@ -1,0 +1,309 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ added %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ added %2$@."
+          }
+        }
+      }
+    },
+    "%@ joined." : {
+
+    },
+    "%@ left." : {
+
+    },
+    "%@ removed %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ removed %2$@."
+          }
+        }
+      }
+    },
+    "%@ was removed." : {
+
+    },
+    "%@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "A relay did not answer." : {
+
+    },
+    "A relay refused." : {
+
+    },
+    "Accept" : {
+
+    },
+    "Add" : {
+
+    },
+    "Added." : {
+
+    },
+    "Another copy of Kannu is using the same storage. Close it and try again." : {
+
+    },
+    "Ask each person for their public key. They find it under Your key." : {
+
+    },
+    "Back" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Chat unavailable" : {
+
+    },
+    "Chats" : {
+
+    },
+    "Chats on this device" : {
+
+    },
+    "Checking your key" : {
+
+    },
+    "Close" : {
+
+    },
+    "Continue" : {
+
+    },
+    "Continue without" : {
+
+    },
+    "Copy" : {
+
+    },
+    "Could not be looked up right now. Try again." : {
+
+    },
+    "Create" : {
+
+    },
+    "Create a group, or give someone your public key so they can invite you." : {
+
+    },
+    "Create a new key" : {
+
+    },
+    "Decline" : {
+
+    },
+    "Discard" : {
+
+    },
+    "Done" : {
+
+    },
+    "Follow list" : {
+
+    },
+    "Give this key to the people who should be able to invite you. It is safe to share." : {
+
+    },
+    "Group name" : {
+
+    },
+    "Group of %lld" : {
+
+    },
+    "Has no relay that takes invitations." : {
+
+    },
+    "Has not set up Kannu or another Marmot app yet." : {
+
+    },
+    "Inbox relays" : {
+
+    },
+    "Invitations" : {
+
+    },
+    "Invite" : {
+
+    },
+    "Kannu" : {
+
+    },
+    "Kannu could not open its storage" : {
+
+    },
+    "Kannu could not publish your account to the relays. Check the connection and restart Kannu." : {
+
+    },
+    "Kannu is still catching up. Try again in a moment." : {
+
+    },
+    "Kannu publishes nothing for this key before you approve it." : {
+
+    },
+    "Key for invitations" : {
+
+    },
+    "Message" : {
+
+    },
+    "Name" : {
+
+    },
+    "Needs to update their app first." : {
+
+    },
+    "New group" : {
+
+    },
+    "No chats yet" : {
+
+    },
+    "No other sign-in records were found on the relays that answered." : {
+
+    },
+    "Not added" : {
+
+    },
+    "Not every relay answered, so a newer list of yours may exist somewhere. Approving replaces it at your own risk." : {
+
+    },
+    "Not sent" : {
+
+    },
+    "Nothing was found on the relays." : {
+
+    },
+    "OK" : {
+
+    },
+    "Other sign-in records were found. They may belong to another installation or an earlier one." : {
+
+    },
+    "Other sign-ins could not be checked." : {
+
+    },
+    "People" : {
+
+    },
+    "Pick a chat" : {
+
+    },
+    "Private chat for a small group. Your identity is a Nostr key that stays on this device." : {
+
+    },
+    "Profile" : {
+
+    },
+    "Proposed inbox relays" : {
+
+    },
+    "Proposed relays" : {
+
+    },
+    "Public key" : {
+
+    },
+    "Public key (npub1...)" : {
+
+    },
+    "Publish this list" : {
+
+    },
+    "Publishing your account to the relays. Others can invite you once this is done." : {
+
+    },
+    "Relays" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Secret key (nsec1...)" : {
+
+    },
+    "Send" : {
+
+    },
+    "Sending" : {
+
+    },
+    "Sent" : {
+
+    },
+    "Sign in" : {
+
+    },
+    "Sign in with an existing key" : {
+
+    },
+    "Signing in alone does not restore your existing chats or messages. If you use another device, keep its app and data until you have checked your chats here." : {
+
+    },
+    "Something went wrong: %@" : {
+
+    },
+    "That is not a public key. Paste an npub." : {
+
+    },
+    "That is not a secret key. It starts with nsec1." : {
+
+    },
+    "That is your own key." : {
+
+    },
+    "That key is already on the list." : {
+
+    },
+    "The check did not finish." : {
+
+    },
+    "The group changed." : {
+
+    },
+    "The group is now called %@." : {
+
+    },
+    "The group was renamed." : {
+
+    },
+    "This key is already on this device." : {
+
+    },
+    "This message was deleted." : {
+
+    },
+    "Try again" : {
+
+    },
+    "Unnamed group" : {
+
+    },
+    "Use Kannu's relays" : {
+
+    },
+    "What was found cannot be used." : {
+
+    },
+    "You: %@" : {
+
+    },
+    "Your key" : {
+
+    }
+  },
+  "version" : "1.0"
+}

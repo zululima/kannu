@@ -7,8 +7,113 @@ any work here: a decision changes there first, then in the code.
 ## Layout
 
 - `docs/`: `design.md`, the decisions, the order of work and what is still open.
-- `apple/`: the Swift and SwiftUI app for Mac and iPhone. Not built yet.
+- `apple/`: the Swift and SwiftUI app for Mac and iPhone. Chat is built; voice, screen sharing
+  and the map are not.
+  - `project.yml`: the XcodeGen spec. `Kannu.xcodeproj` is generated from it, git-ignored and
+    never edited.
+  - `Kannu/`: the app target, SwiftUI views only, one set for both platforms. Every text a person
+    reads is in `Localizable.xcstrings`.
+  - `KannuCore/`: a local Swift package with everything that is not a view. `Client/` holds
+    `KannuClient`, the one object that talks to MarmotKit, behind the `ChatService` protocol;
+    `Models/` what the views show; `ViewModels/` one model per screen. Its tests need no host app
+    and open no window.
+  - `KannuCore/Sources/MarmotKit/`: MarmotKit's generated Swift and privacy manifest, copied from
+    a MarmotKit release. Never edited by hand: `scripts/sync-marmotkit.sh` replaces them.
+  - `scripts/`: `draw-icon.swift` draws the app icon, `sync-marmotkit.sh` moves to another
+    MarmotKit release.
 - `android/`: the Kotlin and Compose app. Not built yet.
+
+## Building and testing the Apple app
+
+What a person sets up once, signing above all, is in [docs/development.md](docs/development.md).
+The commands below need none of it. All run from the repository root.
+
+Generate the project after cloning and after every edit to `apple/project.yml`:
+
+```bash
+xcodegen generate --spec apple/project.yml
+```
+
+Build the Mac app, unsigned:
+
+```bash
+set -o pipefail && xcodebuild -project apple/Kannu.xcodeproj -scheme Kannu-macOS \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath apple/build \
+  CODE_SIGNING_ALLOWED=NO build | xcbeautify
+```
+
+Build the iPhone app for the simulator (`xcrun simctl list devices available` lists them):
+
+```bash
+set -o pipefail && xcodebuild -project apple/Kannu.xcodeproj -scheme Kannu-iOS \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath apple/build \
+  CODE_SIGNING_ALLOWED=NO build | xcbeautify
+```
+
+Unit tests, the verify command. They run on the Mac, use no network and no keychain:
+
+```bash
+swift test --package-path apple/KannuCore
+```
+
+The same tests on the iPhone simulator. The simulator boots without a window and shuts down after:
+
+```bash
+set -o pipefail && xcodebuild -project apple/Kannu.xcodeproj -scheme Kannu-iOS \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath apple/build \
+  CODE_SIGNING_ALLOWED=NO test | xcbeautify
+```
+
+The relay tests create throwaway accounts on the public relays in
+`KannuConfiguration.defaultRelays`, chat between two of them and sign one in a second time. They
+run only with `KANNU_RELAY_TESTS=1`:
+
+```bash
+KANNU_RELAY_TESTS=1 swift test --package-path apple/KannuCore \
+  --filter RelayIntegrationTests
+```
+
+A relay joins `defaultRelays` only after this test passed on it alone: most public relays do not
+carry an invitation, and `docs/design.md` lists the ones tried. To try relays, name them in
+`KANNU_TEST_RELAYS`, separated by commas:
+
+```bash
+KANNU_RELAY_TESTS=1 KANNU_TEST_RELAYS=wss://relay.primal.net \
+  swift test --package-path apple/KannuCore \
+  --filter RelayIntegrationTests/twoAccountsChatInAGroup
+```
+
+- Always pass `-derivedDataPath apple/build`, so the paths below stay valid.
+- Never launch the app or run its tests in a way that opens a window. View models are tested in
+  `KannuCore` against `FakeChatService`; a view holds no logic worth a test.
+- Every test passes `KannuClient` a `MemorySecretStore`. Without one MarmotKit uses the keychain,
+  and on the Mac that puts a password dialog on the screen for an unsigned build.
+- After a change to a text in a view, build the Mac app, then bring the string catalog up to date:
+
+  ```bash
+  xcrun xcstringstool sync apple/Kannu/Localizable.xcstrings --stringsdata \
+    apple/build/Build/Intermediates.noindex/Kannu.build/Debug/Kannu-macOS.build/Objects-normal/arm64/*.stringsdata
+  ```
+
+- Text a person reads is written in the views, as a `Text`, a `LocalizedStringKey` or a label, so
+  the catalog picks it up. `KannuCore` returns typed values, never sentences.
+- The icon is drawn by a script. Change the script, then run it:
+
+  ```bash
+  swift apple/scripts/draw-icon.swift
+  ```
+
+- MarmotKit's binaries for iPhone and Mac, its generated Swift and its privacy manifest come from
+  one release. Move all four together:
+
+  ```bash
+  apple/scripts/sync-marmotkit.sh 0.21.0
+  ```
+
+  Read MarmotKit's guides at the tag of that release, never on `master`.
+- Group events have one way in and one way out: `ChatService.groupEvents()` and
+  `ChatService.sendGroupEvent`. Call keys, call signalling and location updates go through them.
+  The chat view skips every event kind it does not draw.
 
 ## Rules
 

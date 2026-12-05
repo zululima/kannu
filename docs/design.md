@@ -38,11 +38,72 @@ Akira's words:
 
 Why the call keys travel as custom events: MDK's function that derives extra keys from a group,
 `safe_export_secret`, is in its Rust crate `marmot-app` but not in the Swift and Kotlin bindings
-(checked at MDK commit 24480770b, 2026-12-05). A custom event is encrypted by the group like any
-message, so only current members read it, and it needs no change to MDK or to the Marmot spec.
+(checked at MDK commit 24480770b, 2026-12-05, and in the Swift bindings of MarmotKit 0.21.0, the
+release the app uses, the same day). A custom event is encrypted by the group like any message, so
+only current members read it, and it needs no change to MDK or to the Marmot spec.
 
 MarmotKit's README on custom events: they "retain their numeric `kind` and verbatim `plaintext`
-content", and they "do not change chat-list activity or notification policy" [2].
+content", and they "do not change chat-list activity or notification policy", apart from a
+kind-1111 thread message [2]. Two things follow for the later slices (Claude, 2026-12-05):
+
+- A custom event is a row in the conversation like a message, so the chat view draws only the
+  kinds it knows, kind 9 text and the group's own notices, and skips the rest.
+- Sent through the app's client, an event of kind 4242 reached the other member's event stream
+  over public relays in the relay test. No call key or location update has been sent yet.
+
+## The Mac and iPhone app
+
+Decided while building chat, the first slice. All rows: Claude, 2026-12-05.
+
+| Part | Decision | Why |
+| --- | --- | --- |
+| Systems | iOS 18.0 and macOS 15.0, the Mac on Apple silicon only | MarmotKit's minimums, and its Mac binary has no Intel slice [11] |
+| Bundle identifiers | `app.kannu.ios` and `app.kannu.mac`, two targets built from one set of sources | The identifiers a signing team registers stay apart per platform |
+| Project | XcodeGen spec `apple/project.yml`, Swift 6, as in Mismeet | The project file is generated, so it is never merged by hand |
+| MarmotKit | Release 0.21.0, pinned by checksum: its binary for each platform, its generated Swift and its privacy manifest, in the local package `KannuCore` | The way its distribution guide gives for a Swift package [11] |
+| Where MarmotKit is used | One object, `KannuClient`, behind the protocol `ChatService`. Views and view models never import MarmotKit | View models are tested against a fake, with no relay and no keychain |
+| Group events | One stream in, `groupEvents()`, and one call out, `sendGroupEvent`, both on `ChatService` | Call keys, call signalling and location updates all travel this way |
+| Storage | MarmotKit's databases under `Application Support/Kannu/marmot`, kept out of backups. The app keeps no store of its own | A second store drifts from the first. The database keys stay on the device, so a restored copy could not be read |
+| Account keys | In the system keychain, through MarmotKit, under the service `app.kannu` | MarmotKit's default on both platforms [2] |
+| Services | MarmotKit's neutral settings: none of White Noise's media, picture, ranking or recovery services. A new group is text only until Kannu names a media server | Nothing falls back to another project's servers [2] |
+| What others can see | No client name on the published KeyPackage, and no fetching of profile pictures or attachments | A client name tells every relay which app a key uses; a fetch tells a server who looks at whom |
+| New account | A new key gets MarmotKit's generated name. Until its relay lists and KeyPackage are published, the chat list and the key sheet say that it cannot be invited yet | Before that nobody can invite it [2] |
+| Signing in with a key | MarmotKit's step by step sign-in. The key's published relay lists change only through a repair the person approves, the person is told when the key may be in use on another device, and a cancelled sign-in leaves no account and no key behind | An existing key may already have relay lists and other devices that a blind publish would overwrite [2] |
+| Chat list and chat view | MarmotKit's live windows: 100 chats, and the latest 200 messages of a chat | No paging is built yet |
+| Sending | MarmotKit's durable local send: the message shows at once and is marked sent or failed afterwards | A message typed offline is not lost [2] |
+| Texts | English, in a string catalog, with the sentences written in the views | Finnish is added as a second language of the same catalog |
+
+### Relays
+
+A new account names `wss://relay.primal.net` as its only relay, for its relay list and for its
+inbox, where invitations arrive. Signing in with an existing key also looks for that key's lists on
+`wss://relay.damus.io`, `wss://nos.lol` and `wss://purplepag.es` (Claude, 2026-12-05).
+
+Why one relay: of 12 public relays tried on 2026-12-05, two carried the whole flow, and the other
+of the two is White Noise's own. Each relay was tried alone with the relay test: two new accounts
+in one process on one home connection, a group, an invitation by npub, a text each way.
+
+| Relay | What happened |
+| --- | --- |
+| `relay.primal.net` | Passed, in 4 to 6 seconds |
+| `relay.eu.whitenoise.chat` | Passed, in 9 seconds |
+| `relay.damus.io` | Answered the connection with HTTP 503; the account was never published |
+| `nos.lol`, tried twice | Accounts published; the invited account was reported as not added and no invitation arrived |
+| `nostr.mom` | As `nos.lol` |
+| `offchain.pub` | As `nos.lol` |
+| `relay.snort.social` | As `nos.lol`, though the relay held the inviter's relay lists and KeyPackage |
+| `relay.nostr.net` | Held the relay lists and KeyPackage; the invitation never arrived |
+| `nostr.bitcoiner.social` | The invitation was reported sent and never arrived |
+| `relay.ditto.pub` | The account was not published within 60 seconds |
+| `relay.0xchat.com` | As `relay.ditto.pub` |
+| `nostr.oxtr.dev` | As `relay.ditto.pub` |
+
+Why the ten failed is not checked. A guess: a relay refuses or does not hand out one of the event
+kinds Marmot needs, the KeyPackage (30443), the wrapped invitation (1059) or the group message
+(445). Reading each relay's answers to a publish and to a subscription would settle it.
+
+White Noise's relays are run by the Internet Privacy Foundation, and their information document
+calls them "not a general-purpose Nostr relay", so Kannu does not use them unasked.
 
 ## Order of work
 
@@ -68,9 +129,18 @@ network, store releases.
 
 ## Open
 
+- Which relays Kannu uses. One relay run by one company carries every invitation today. The
+  choices: a relay of Kannu's own beside the call server, White Noise's relays if the Internet
+  Privacy Foundation agrees, or Primal's alone.
+- The signing team for the Mac and iPhone app. Every build so far is unsigned and none has been
+  started.
+- Where pictures and files go. With no media server named, a new group is text only [2].
+- Whether a call key or a location update should stay in each member's message database, where
+  MarmotKit stores a custom event like a message. Not checked: how to keep one out or remove it.
 - The toolkit of the Linux app.
 - The licence. Mismeet is AGPL-3.0-or-later with an app store exception; MDK is MIT; LiveKit's
-  server and client libraries are Apache-2.0.
+  server and client libraries are Apache-2.0. White Noise's Mac and iPhone apps are AGPL-3.0;
+  Kannu holds no code of theirs.
 - Whether the GitHub repository is public or private. None exists yet.
 - Who hosts the call server after round one, and how a group names its server.
 - Not checked: screen sharing from a Mac with LiveKit's Swift library. LiveKit's docs describe it
@@ -88,7 +158,7 @@ network, store releases.
 ## Sources
 
 1. https://github.com/marmot-protocol/mdk
-2. https://github.com/marmot-protocol/mdk/blob/master/crates/marmot-uniffi/README.md
+2. https://github.com/marmot-protocol/mdk/blob/marmotkit-v0.21.0/crates/marmot-uniffi/README.md
 3. https://github.com/marmot-protocol/mdk/blob/master/crates/marmot-c/README.md
 4. https://github.com/livekit/livekit
 5. https://github.com/livekit/client-sdk-swift
@@ -97,3 +167,4 @@ network, store releases.
 8. https://github.com/soapbox-pub/armada/blob/main/README.md
 9. https://github.com/marmot-protocol/marmot/blob/master/transports/nostr.md#nip-44-and-event-size
 10. https://discord.com/blog/meet-dave-e2ee-for-audio-video
+11. https://github.com/marmot-protocol/mdk/blob/marmotkit-v0.21.0/crates/marmot-uniffi/DISTRIBUTION.md

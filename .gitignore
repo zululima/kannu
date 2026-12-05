@@ -1,6 +1,8 @@
 .DS_Store
 apple/Kannu.xcodeproj/
 apple/build/
+apple/KannuCore/.build/
+apple/KannuCore/.swiftpm/
 apple/.team-id
 apple/.device-id
 android/local.properties

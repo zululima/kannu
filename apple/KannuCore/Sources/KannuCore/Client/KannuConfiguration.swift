@@ -1,0 +1,56 @@
+import Foundation
+
+public struct KannuConfiguration: Sendable, Equatable {
+    /// MarmotKit keeps every account's database under this directory and locks it for one process.
+    public var rootPath: String
+    /// The relays a new account declares for itself, and the runtime's defaults.
+    public var relays: [String]
+    /// Where an invitation to an account is sent. Declared separately as its inbox list.
+    public var inboxRelays: [String]
+    /// Where signing in looks for an existing account's relay lists and profile.
+    public var discoveryRelays: [String]
+    /// The keychain service account keys are stored under. Changing it strands the keys of an
+    /// existing install.
+    public var keychainService: String
+
+    /// Most public relays do not carry an invitation from one account to another. Add one here
+    /// only after the relay test passed on it alone; docs/design.md lists the ones tried.
+    public static let defaultRelays = ["wss://relay.primal.net"]
+    public static let defaultDiscoveryRelays = defaultRelays + [
+        "wss://relay.damus.io",
+        "wss://nos.lol",
+        "wss://purplepag.es",
+    ]
+    public static let keychainService = "app.kannu"
+
+    public init(
+        rootPath: String,
+        relays: [String] = KannuConfiguration.defaultRelays,
+        inboxRelays: [String] = KannuConfiguration.defaultRelays,
+        discoveryRelays: [String] = KannuConfiguration.defaultDiscoveryRelays,
+        keychainService: String = KannuConfiguration.keychainService
+    ) {
+        self.rootPath = rootPath
+        self.relays = relays
+        self.inboxRelays = inboxRelays
+        self.discoveryRelays = discoveryRelays
+        self.keychainService = keychainService
+    }
+
+    /// Creates the storage root under Application Support and keeps it out of backups: the
+    /// databases are encrypted with keys that never leave the device, so a restored copy is
+    /// unreadable.
+    public static func standard(fileManager: FileManager = .default) throws -> KannuConfiguration {
+        let support = try fileManager.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+        ).resolvingSymlinksInPath()
+        var root = support.appendingPathComponent("Kannu", isDirectory: true)
+            .appendingPathComponent("marmot", isDirectory: true)
+        try fileManager.createDirectory(
+            at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try root.setResourceValues(values)
+        return KannuConfiguration(rootPath: root.path)
+    }
+}

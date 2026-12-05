@@ -4,11 +4,12 @@ One private space for a small group: encrypted chat, a voice room, screen sharin
 on computer and phone. Chat and groups run on [Marmot](https://github.com/marmot-protocol/marmot),
 calls on [LiveKit](https://github.com/livekit/livekit), encrypted end to end.
 
-Nothing is built yet. [docs/design.md](docs/design.md) has the decisions, the order of work and
-what the first round delivers.
+Encrypted group chat is built for Mac and iPhone; voice, screen sharing and the map are not.
+[docs/design.md](docs/design.md) has the decisions, the order of work and what the first round
+delivers, [docs/development.md](docs/development.md) what to set up once.
 
 | Platform | Built with | State |
 | --- | --- | --- |
-| Mac and iPhone | Swift and SwiftUI | first |
+| Mac and iPhone | Swift and SwiftUI | chat builds and passes its tests; not yet run on a device |
 | Android | Kotlin and Compose | second |
 | Linux | not decided | third |
