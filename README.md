@@ -10,6 +10,6 @@ delivers, [docs/development.md](docs/development.md) what to set up once.
 
 | Platform | Built with | State |
 | --- | --- | --- |
-| Mac and iPhone | Swift and SwiftUI | chat builds and passes its tests; not yet run on a device |
+| Mac and iPhone | Swift and SwiftUI | chat is built; the Mac app runs, the iPhone app is not signed yet |
 | Android | Kotlin and Compose | second |
 | Linux | not decided | third |

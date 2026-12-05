@@ -15,14 +15,22 @@ What a person does by hand once. The commands that generate the project, build a
 
 ## Signing
 
-Not set up yet: no development team is chosen for Kannu, and every build so far is unsigned
-(`CODE_SIGNING_ALLOWED=NO`). An unsigned build is a compile check, not an app to use:
+The app is signed with Akira's own developer team, the one Mismeet uses (Akira, 2026-12-05: "Done,
+yes own team", to whether Kannu is signed with their own team as Mismeet is). Put the team
+identifier and the iPhone's identifier where the build commands read them; both files are
+git-ignored:
 
-- An iPhone runs only a signed build.
-- On the Mac, MarmotKit keeps each account's key in the login keychain. Whether an unsigned build
-  reads a key back after a rebuild without a password dialog has not been checked: the app has
-  never been run.
+```bash
+printf '<team id>\n' > apple/.team-id && printf '<device id>\n' > apple/.device-id
+```
 
-`apple/.team-id` and `apple/.device-id` are git-ignored for the team identifier and the iPhone's
-identifier, as in Mismeet. The signed build and install commands join CLAUDE.md when the first
-signed build has been made with them.
+`xcrun devicectl list devices` prints the iPhone's identifier.
+
+- The Mac app signs with the Apple Development certificate in the login keychain. The signed build
+  and install commands are in [CLAUDE.md](../CLAUDE.md).
+- The iPhone app is not signed yet. Its build stopped at "No Account for Team": Xcode has no Apple
+  Account signed in, and no provisioning profile exists for `app.kannu.ios`. Either an account
+  added in Xcode's settings or an App Store Connect API key passed to `xcodebuild` gets one.
+- On the Mac, MarmotKit keeps each account's key in the login keychain. Not checked: whether a
+  signed build reads a key back after a rebuild without a password dialog. No account has been
+  made in the app yet.

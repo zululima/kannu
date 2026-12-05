@@ -42,6 +42,19 @@ set -o pipefail && xcodebuild -project apple/Kannu.xcodeproj -scheme Kannu-macOS
   CODE_SIGNING_ALLOWED=NO build | xcbeautify
 ```
 
+Build the Mac app signed and install it. `apple/.team-id` comes from docs/development.md. Quit a
+running Kannu first:
+
+```bash
+set -o pipefail && xcodebuild -project apple/Kannu.xcodeproj -scheme Kannu-macOS \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath apple/build \
+  -allowProvisioningUpdates DEVELOPMENT_TEAM="$(cat apple/.team-id)" build | xcbeautify
+```
+
+```bash
+ditto apple/build/Build/Products/Debug/Kannu.app /Applications/Kannu.app
+```
+
 Build the iPhone app for the simulator (`xcrun simctl list devices available` lists them):
 
 ```bash

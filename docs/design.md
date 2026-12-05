@@ -132,8 +132,8 @@ network, store releases.
 - Which relays Kannu uses. One relay run by one company carries every invitation today. The
   choices: a relay of Kannu's own beside the call server, White Noise's relays if the Internet
   Privacy Foundation agrees, or Primal's alone.
-- The signing team for the Mac and iPhone app. Every build so far is unsigned and none has been
-  started.
+- How the iPhone app gets its provisioning profile. The Mac app is signed with Akira's own team
+  and runs; the iPhone build stops at "No Account for Team" (docs/development.md).
 - Where pictures and files go. With no media server named, a new group is text only [2].
 - Whether a call key or a location update should stay in each member's message database, where
   MarmotKit stores a custom event like a message. Not checked: how to keep one out or remove it.
