@@ -323,8 +323,6 @@ directly, store releases, and what [The voice room](#the-voice-room) lists as no
 - Which relays Kannu uses. One relay run by one company carries every invitation today. The
   choices: a relay of Kannu's own, White Noise's relays if the Internet
   Privacy Foundation agrees, or Primal's alone.
-- How the iPhone app gets its provisioning profile. The Mac app is signed with Akira's own team
-  and runs; the iPhone build stops at "No Account for Team" (docs/development.md).
 - Where pictures and files go. With no media server named, a new group is text only [2].
 - Whether the voice room's events and location updates should stay in each member's message
   database, where MarmotKit stores a custom event like a message. Every join leaves a join there,

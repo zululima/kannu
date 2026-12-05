@@ -59,6 +59,24 @@ set -o pipefail && xcodebuild -project apple/Kannu.xcodeproj -scheme Kannu-macOS
 ditto apple/build/Build/Products/Debug/Kannu.app /Applications/Kannu.app
 ```
 
+Build the iPhone app signed and install it on the iPhone in `apple/.device-id`. `apple/.asc-key`
+names the team's App Store Connect key file on its first line and the issuer id on its second:
+
+```bash
+p8="$(sed -n 1p apple/.asc-key)" && p8="${p8/#\~/$HOME}" && set -o pipefail && \
+  xcodebuild -project apple/Kannu.xcodeproj -scheme Kannu-iOS \
+  -destination "platform=iOS,id=$(cat apple/.device-id)" -derivedDataPath apple/build \
+  -allowProvisioningUpdates -authenticationKeyPath "$p8" \
+  -authenticationKeyID "$(basename "$p8" .p8 | sed 's/^AuthKey_//')" \
+  -authenticationKeyIssuerID "$(sed -n 2p apple/.asc-key)" \
+  DEVELOPMENT_TEAM="$(cat apple/.team-id)" build | xcbeautify
+```
+
+```bash
+xcrun devicectl device install app --device "$(cat apple/.device-id)" \
+  apple/build/Build/Products/Debug-iphoneos/Kannu.app
+```
+
 Build the iPhone app for the simulator (`xcrun simctl list devices available` lists them):
 
 ```bash

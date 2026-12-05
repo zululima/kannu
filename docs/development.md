@@ -30,9 +30,9 @@ printf '<team id>\n' > apple/.team-id && printf '<device id>\n' > apple/.device-
 
 - The Mac app signs with the Apple Development certificate in the login keychain. The signed build
   and install commands are in [CLAUDE.md](../CLAUDE.md).
-- The iPhone app is not signed yet. Its build stopped at "No Account for Team": Xcode has no Apple
-  Account signed in, and no provisioning profile exists for `app.kannu.ios`. Either an account
-  added in Xcode's settings or an App Store Connect API key passed to `xcodebuild` gets one.
+- The iPhone app signs through the team's App Store Connect key, the one Mismeet uses (Akira,
+  2026-12-05: "Yes, use the key"): Xcode has no Apple Account signed in. `apple/.asc-key`,
+  git-ignored, holds the key file's path and the issuer id, as Mismeet's `ios/.asc-key` does.
 - On the Mac, MarmotKit keeps each account's key in the login keychain. Not checked: whether a
   signed build reads a key back after a rebuild without a password dialog. No account has been
   made in the app yet.
