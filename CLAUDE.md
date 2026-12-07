@@ -129,6 +129,20 @@ KANNU_RELAY_TESTS=1 KANNU_TEST_RELAYS=wss://relay.primal.net \
 ```
 
 - Always pass `-derivedDataPath apple/build`, so the paths below stay valid.
+- A debug build logs what its voice room sent, received and dropped, through `CallLog`. On the
+  Mac the lines are in the system log:
+
+  ```bash
+  /usr/bin/log show --last 10m --predicate 'subsystem == "app.kannu"' --style compact
+  ```
+
+  On the iPhone they are in a file, fetched while the phone is unlocked:
+
+  ```bash
+  xcrun devicectl device copy from --device "$(cat apple/.device-id)" \
+    --domain-type appDataContainer --domain-identifier app.kannu.ios \
+    --source Library/Caches/voice.log --destination apple/build/voice.log
+  ```
 - The simulator and the Mac do not show every fault of an iPhone: the storage root under `/var`,
   a link there, failed only on the phone. A change to where the app keeps its files, to the
   keychain or to signing is checked on the iPhone before it is called working.

@@ -102,6 +102,7 @@ public final class VoiceRoomModel {
             members[groupID] = try await memberList(of: groupID)
             try await engine.start()
         } catch {
+            CallLog.note("join failed before sending: \(error)")
             self.error = SessionModel.kannuError(error)
             return
         }
@@ -151,7 +152,12 @@ public final class VoiceRoomModel {
             let peer = CallPeer(accountID: message.senderID, sessionID: sessionID)
             // MarmotKit may hand a device its own events back.
             if peer.accountID == account.id, ownSessions.contains(sessionID) { return }
-            guard await isMember(peer.accountID, of: groupID) else { return }
+            let age = Int(now().timeIntervalSince(message.sentAt))
+            CallLog.note("got \(signal.kind) from \(peer.accountID.prefix(8))/\(sessionID), \(age) s old")
+            guard await isMember(peer.accountID, of: groupID) else {
+                CallLog.note("dropped: \(peer.accountID.prefix(8)) is not a member")
+                return
+            }
             receive(signal, from: peer, inGroup: groupID, sentAt: message.sentAt)
         }
     }
@@ -164,7 +170,10 @@ public final class VoiceRoomModel {
             publish()
             return
         }
-        guard abs(now().timeIntervalSince(sentAt)) <= timing.maxEventAge, !gone.contains(peer) else { return }
+        guard abs(now().timeIntervalSince(sentAt)) <= timing.maxEventAge, !gone.contains(peer) else {
+            CallLog.note("dropped: too old, or its sender has left")
+            return
+        }
         guard groupID == joinedGroupID, let session else {
             hints[groupID, default: []].insert(peer)
             publish()
@@ -243,6 +252,7 @@ public final class VoiceRoomModel {
                     links[peer]?.phase = .established
                 }
             } catch {
+                CallLog.note("link to \(peer.accountID.prefix(8)) failed while negotiating: \(error)")
                 fail(link)
             }
         }
@@ -253,6 +263,7 @@ public final class VoiceRoomModel {
     private func apply(_ update: CallLinkUpdate) {
         guard let peer = links.first(where: { $0.value.engineID == update.link })?.key else { return }
         links[peer]?.state = update.state
+        CallLog.note("link to \(peer.accountID.prefix(8)) is \(update.state)")
         if update.state == .connected { links[peer]?.hasConnected = true }
         publish()
     }
@@ -260,6 +271,7 @@ public final class VoiceRoomModel {
     private func fail(_ link: Link) {
         guard let peer = links.first(where: { $0.value.engineID == link.engineID })?.key else { return }
         links[peer]?.state = .failed
+        CallLog.note("link to \(peer.accountID.prefix(8)) failed")
         publish()
         Task { await engine.close(link: link.engineID) }
     }
@@ -308,9 +320,15 @@ public final class VoiceRoomModel {
     // MARK: Helpers
 
     private func send(_ signal: CallSignal, session: String, toGroup groupID: String) async throws {
-        try await service.sendGroupEvent(
-            kind: signal.kind, content: signal.content(session: session), tags: [], toGroup: groupID,
-            account: account)
+        do {
+            try await service.sendGroupEvent(
+                kind: signal.kind, content: signal.content(session: session), tags: [], toGroup: groupID,
+                account: account)
+            CallLog.note("sent \(signal.kind) as \(session)")
+        } catch {
+            CallLog.note("sending \(signal.kind) failed: \(error)")
+            throw error
+        }
     }
 
     private func publish() {

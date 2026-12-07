@@ -284,8 +284,21 @@ loopback addresses only.
   both, and Alice's device dropped the link when Bob left. The whole test took 9.5 seconds.
   MarmotKit did not hand a device its own join back.
 
-Not tested: sound from a microphone to a speaker, anything on a real iPhone, a link between
-two machines over a real network, the STUN server, and the signed Mac app in its sandbox.
+On 2026-12-07, between the signed Mac app in its sandbox and the app on the iPhone XR, each on
+its own account, in a group the Mac created and invited the iPhone to:
+
+- With the Mac in the room, the iPhone joined. The Mac got the join and sent its offer within a
+  second, the iPhone answered in the same second, and both reported the link connected two
+  seconds after the join, by the debug log of both apps.
+- Akira spoke into each device and heard it on the other: "Yes, both ways".
+- Before that, in the first run of the iPhone app after it accepted the invitation, nothing the
+  iPhone sent in the room reached the Mac, while the iPhone showed the Mac in the room. Both
+  apps were then reinstalled with the debug log, which restarted them, and the next join
+  linked. The cause is open, see [Open](#open).
+
+Not tested: the STUN server, two devices on different networks, a phone on mobile data, more
+than two devices with sound, and a call while the iPhone app is in the background. Not checked:
+which network each device was on in the test of 2026-12-07, and which addresses the link used.
 
 ### Not built
 
@@ -333,8 +346,15 @@ directly, store releases, and what [The voice room](#the-voice-room) lists as no
   `stun.l.google.com:19302`, which most WebRTC examples use and for which no documentation page
   was looked for; c. none, so calls connect only where the devices' own addresses reach each
   other, as on one home network; d. a server of Kannu's own, together with the relay below.
-- Not checked: whether the signed, sandboxed Mac app connects a link, and whether the Mac asks
-  for the local network as the iPhone does.
+- Why nothing the iPhone sent in the voice room reached the Mac in the iPhone app's first run
+  after it accepted the invitation, on 2026-12-07. Ruled out: the relay, which carried the
+  relay tests in the same minutes, and the Mac app's receiving side, which showed a chat message
+  from a simulator's account sent right after that account accepted an invitation. Not ruled
+  out: that the iPhone's account was made by a test run that quit the app the moment the account
+  existed, and that the lost events were voice room events and not chat. The test that settles
+  it: a new account made on the iPhone by its button, invited, and joined at once, with the
+  debug log of both apps read afterwards.
+- Not checked: whether the Mac asks for the local network as the iPhone does.
 - The toolkit of the Linux app.
 - The licence. Mismeet is AGPL-3.0-or-later with an app store exception; MDK is MIT. The
   repository of the WebRTC build for Apple platforms is MIT [5], and the framework in it carries
