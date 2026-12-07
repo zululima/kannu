@@ -131,6 +131,27 @@ enum Mapping {
         }
     }
 
+    /// What the debug log keeps of an event: the group's state and MarmotKit's own faults, never
+    /// a message.
+    static func logLine(_ event: MarmotEventFfi) -> String? {
+        switch event {
+        case .groupJoined(_, _, let groupID):
+            "group \(groupID.prefix(8)): joined"
+        case .groupStateUpdated(_, _, let groupID):
+            "group \(groupID.prefix(8)): state updated"
+        case .groupEvent(_, _, let groupID, let event):
+            "group \(groupID.prefix(8)): \(event)"
+        case .accountError(_, _, let message):
+            "account error: \(message)"
+        case .epochStallEscalated(_, _, let groupID, let epoch, let arms):
+            "group \(groupID.prefix(8)): stuck at epoch \(epoch) after \(arms) backfills"
+        case .groupChangeSuperseded(_, _, let groupID, _, let kind, let outcome, let reason):
+            "group \(groupID.prefix(8)): its \(kind) lost a race, \(outcome), \(reason)"
+        default:
+            nil
+        }
+    }
+
     static func signIn(_ snapshot: OnboardingSnapshotFfi) -> SignInProgress {
         SignInProgress(
             accountID: snapshot.accountIdHex, revision: snapshot.revision,

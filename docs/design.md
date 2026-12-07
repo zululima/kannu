@@ -295,6 +295,15 @@ its own account, in a group the Mac created and invited the iPhone to:
   iPhone sent in the room reached the Mac, while the iPhone showed the Mac in the room. Both
   apps were then reinstalled with the debug log, which restarted them, and the next join
   linked. The cause is open, see [Open](#open).
+- Three tries to make that happen again, none did. The iPhone app was installed afresh, its key
+  made with its button, the Mac invited it to a new group and the iPhone joined the room right
+  after accepting: the Mac got the join in the same second, and the link connected a second
+  after the Mac joined. A simulator's new account sent a chat message right after accepting an
+  invitation, once to the first group the Mac app created in a run and once to the second: both
+  arrived at once.
+- Over `relay.primal.net`, MarmotKit answered `published` to every voice room event of the
+  relay test, each on the one relay, and the group stayed at epoch 1 from the invitation to
+  the leave.
 
 Not tested: the STUN server, two devices on different networks, a phone on mobile data, more
 than two devices with sound, and a call while the iPhone app is in the background. Not checked:
@@ -347,13 +356,22 @@ directly, store releases, and what [The voice room](#the-voice-room) lists as no
   was looked for; c. none, so calls connect only where the devices' own addresses reach each
   other, as on one home network; d. a server of Kannu's own, together with the relay below.
 - Why nothing the iPhone sent in the voice room reached the Mac in the iPhone app's first run
-  after it accepted the invitation, on 2026-12-07. Ruled out: the relay, which carried the
-  relay tests in the same minutes, and the Mac app's receiving side, which showed a chat message
-  from a simulator's account sent right after that account accepted an invitation. Not ruled
-  out: that the iPhone's account was made by a test run that quit the app the moment the account
-  existed, and that the lost events were voice room events and not chat. The test that settles
-  it: a new account made on the iPhone by its button, invited, and joined at once, with the
-  debug log of both apps read afterwards.
+  after it accepted the invitation, on 2026-12-07. It did not happen again in three tries the
+  same day, see [What the tests showed](#what-the-tests-showed). Ruled out: the relay, which
+  carried the relay tests in the same minutes; the Mac app's receiving side, which showed a chat
+  message from a simulator's account sent right after that account accepted an invitation; an
+  account new to the group, since one made with the iPhone app's button joined at once and
+  linked; and a group that is not the first the Mac app created in a run. Not tested again:
+  an account made by a test run that quit the app the moment the account existed, as the
+  iPhone's was that time. A guess no log shows: MarmotKit held the iPhone's events back.
+  `sendCustomEvent` answers `published`, `acceptedPending` or `completionUnknown`, and Kannu
+  takes all three for sent. The debug log now keeps that answer for every event, and each
+  group's joins, epoch changes and faults as MarmotKit reports them, so the next time both
+  logs are read first.
+- What the room does when MarmotKit answers a join, an offer or an answer with
+  `acceptedPending` or `completionUnknown`. Today it shows the device in the room as if the
+  event went out. Not checked: when MarmotKit sends a held event, and whether it then arrives
+  within the 60 seconds a receiver allows.
 - Not checked: whether the Mac asks for the local network as the iPhone does.
 - The toolkit of the Linux app.
 - The licence. Mismeet is AGPL-3.0-or-later with an app store exception; MDK is MIT. The

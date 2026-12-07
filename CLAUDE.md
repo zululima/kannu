@@ -129,8 +129,9 @@ KANNU_RELAY_TESTS=1 KANNU_TEST_RELAYS=wss://relay.primal.net \
 ```
 
 - Always pass `-derivedDataPath apple/build`, so the paths below stay valid.
-- A debug build logs what its voice room sent, received and dropped, through `CallLog`. On the
-  Mac the lines are in the system log:
+- A debug build logs what its voice room sent, received and dropped, what MarmotKit answered
+  each send, and each group's joins, epoch changes and faults, through `CallLog`. On the Mac
+  the lines are in the system log:
 
   ```bash
   /usr/bin/log show --last 10m --predicate 'subsystem == "app.kannu"' --style compact

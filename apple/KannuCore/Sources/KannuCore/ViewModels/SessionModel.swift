@@ -96,6 +96,7 @@ public final class SessionModel {
 
     private func enter(_ account: Account) {
         phase = .ready(account)
+        CallLog.note("signed in as \(account.npub)")
         setupWatch?.cancel()
         setupWatch = Task { [weak self] in await self?.watchSetup(of: account) }
     }
@@ -103,6 +104,7 @@ public final class SessionModel {
     private func watchSetup(of account: Account) async {
         while !Task.isCancelled, let service {
             guard let state = try? await service.setupState(of: account) else { return }
+            CallLog.note("account setup is \(state)")
             pendingSetup = state == .networkReady ? nil : state
             if state == .networkReady || state == .recoveryRequired { return }
             try? await Task.sleep(for: setupPollInterval)

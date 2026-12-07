@@ -34,6 +34,7 @@ public actor KannuClient: ChatService {
         let subscription = marmot.subscribeEvents()
         eventLoop = Task { [weak self] in
             while let event = try? await subscription.nextCancellable() {
+                if let line = Mapping.logLine(event) { CallLog.note(line) }
                 guard let groupEvent = Mapping.groupEvent(event) else { continue }
                 await self?.deliver(groupEvent)
             }
@@ -292,10 +293,11 @@ public actor KannuClient: ChatService {
     public func sendGroupEvent(
         kind: UInt64, content: String, tags: [[String]], toGroup groupID: String, account: Account
     ) async throws {
-        _ = try await mapped {
+        let summary = try await mapped {
             try await marmot.sendCustomEvent(
                 accountRef: account.reference, groupIdHex: groupID, kind: kind, tags: tags, content: content)
         }
+        CallLog.note("MarmotKit took \(kind): \(summary.acceptDisposition), published \(summary.published)")
     }
 
     public func groupEvents() -> AsyncStream<GroupEvent> {
