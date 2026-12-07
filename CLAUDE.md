@@ -85,6 +85,16 @@ set -o pipefail && xcodebuild -project apple/Kannu.xcodeproj -scheme Kannu-iOS \
   CODE_SIGNING_ALLOWED=NO build | xcbeautify
 ```
 
+That build shows that the app compiles, but it cannot hold an account: unsigned, it has no
+keychain, and creating a key fails with "A required entitlement is not present". To use the app in
+the simulator, build it signed to run locally, which needs no account and no profile:
+
+```bash
+set -o pipefail && xcodebuild -project apple/Kannu.xcodeproj -scheme Kannu-iOS \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath apple/build \
+  DEVELOPMENT_TEAM="$(cat apple/.team-id)" build | xcbeautify
+```
+
 Unit tests, the verify command. They run on the Mac, use no network and no keychain:
 
 ```bash
@@ -119,6 +129,9 @@ KANNU_RELAY_TESTS=1 KANNU_TEST_RELAYS=wss://relay.primal.net \
 ```
 
 - Always pass `-derivedDataPath apple/build`, so the paths below stay valid.
+- The simulator and the Mac do not show every fault of an iPhone: the storage root under `/var`,
+  a link there, failed only on the phone. A change to where the app keeps its files, to the
+  keychain or to signing is checked on the iPhone before it is called working.
 - Never launch the app or run its tests in a way that opens a window. View models are tested in
   `KannuCore` against `FakeChatService`; a view holds no logic worth a test.
 - Every test passes `KannuClient` a `MemorySecretStore`. Without one MarmotKit uses the keychain,

@@ -47,8 +47,7 @@ public struct KannuConfiguration: Sendable, Equatable {
     /// unreadable.
     public static func standard(fileManager: FileManager = .default) throws -> KannuConfiguration {
         let support = try fileManager.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-        ).resolvingSymlinksInPath()
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         var root = support.appendingPathComponent("Kannu", isDirectory: true)
             .appendingPathComponent("marmot", isDirectory: true)
         try fileManager.createDirectory(
@@ -56,6 +55,14 @@ public struct KannuConfiguration: Sendable, Equatable {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try root.setResourceValues(values)
-        return KannuConfiguration(rootPath: root.path)
+        return KannuConfiguration(rootPath: canonicalPath(of: root))
+    }
+
+    /// MarmotKit refuses a root with a link anywhere in its path. An iPhone's data lives under
+    /// /var, a link to /private/var that `resolvingSymlinksInPath` leaves in place.
+    static func canonicalPath(of url: URL) -> String {
+        guard let resolved = realpath(url.path, nil) else { return url.path }
+        defer { free(resolved) }
+        return String(cString: resolved)
     }
 }
