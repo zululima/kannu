@@ -29,7 +29,7 @@ Akira's words:
 | Mac and iPhone | Swift and SwiftUI, one codebase, MarmotKit for Swift | [2] |
 | Android | Kotlin and Compose, MarmotKit for Android | [2] |
 | Linux | A native app on Marmot C; toolkit not decided | [3] |
-| Windows | No app planned | Claude, 2026-12-05 |
+| Windows | A native app, toolkit not decided. Akira, 2026-12-08: "windows native app is also crucial because we play there cs2". Until then no app was planned (Claude, 2026-12-05) | Akira |
 | Voice and screen sharing | WebRTC, device to device: each device in a call connects directly to every other one, with no call server (Akira, 2026-12-05: "livekit server? cant we do that serverless?", then "Yes, go serverless") | [4] [5] [6] |
 | Call encryption | WebRTC's own encryption of each direct link. The two devices exchange the link's certificate fingerprints inside the Marmot group, so only a member can be at the other end | Claude, 2026-12-05 |
 | Call size | About 4 to 6 people: every device uploads to every other one, and a screen share is encoded once per viewer | Claude's judgement, 2026-12-05, not measured |
@@ -318,11 +318,66 @@ which network each device was on in the test of 2026-12-07, and which addresses 
 - Who is speaking, who is muted, and a choice of microphone and speaker.
 - The relay for pairs of networks that cannot connect directly.
 
+## Screen sharing
+
+Designed on 2026-12-08 and not built yet. Every rule and row in this section: Claude, 2026-12-08.
+Android, Windows and Linux implement the same rules.
+
+A device in a voice room can show its screen to the other devices there. The pictures travel on
+the room's links, so they are encrypted and authenticated as the sound is. No event announces a
+share, and a device outside the room does not learn of one.
+
+### On a link
+
+- Every offer has one video section beside its audio section, open in both directions, from the
+  start. A device that shares nothing sends nothing on it. The answer keeps the section open
+  both ways.
+- To share, a device puts its screen's video track on that section of every link it has, and of
+  every link it opens or answers while it shares. To stop, it takes the track off. Neither needs
+  a new offer or answer.
+- While it shares, a device sends at least one picture a second, also of a screen that stands
+  still.
+- A device takes a link's screen as on from the first picture that arrives on the link, and as
+  off when none has arrived for 3 seconds or the link closes.
+- A link whose offer has no video section carries no screen. No build has been released, so no
+  such offer exists outside this repository's history.
+- The video codec is the one the two devices' WebRTC agrees on.
+- Any number of devices in a room can share at once. Which screen a device shows is its own
+  choice.
+
+Why pictures and no event say that a share is on: a device that joins a room later, or whose
+link opens late, sees the share from its first picture, with nothing told again, and a share
+leaves nothing in the members' message databases, where every custom event is kept, see
+[Open](#open). The cost: a share's end shows up to 3 seconds late, and a device outside the room
+cannot show that someone shares.
+
+A device that shares encodes its screen once for every device it has a link to, as
+[Decisions](#decisions) says of the call's size.
+
+### The Mac and iPhone build
+
+| Part | Decision | Why |
+| --- | --- | --- |
+| Who shares | The Mac. The iPhone watches only | Round one. Sharing an iPhone's screen is not built |
+| What is shared | What the person picks in the system's own picker, `SCContentSharingPicker`: a display, an app or a window | Kannu never lists other apps' windows itself, and macOS shows in the menu bar that the screen is shared. Not checked: whether macOS also asks for the Screen Recording permission |
+| Capture | ScreenCaptureKit, at most 30 pictures a second, the longer side at most 1920 pixels, the pointer shown | Claude's judgement, not measured |
+| Still screen | ScreenCaptureKit sends no picture while nothing on the screen changes, so the app sends the last one again every second | The rule above |
+| Codec | H.264 offered first, VP8 second | Both devices encode and decode H.264 in hardware. VP8 is for a platform whose WebRTC has no H.264 |
+| Drawing | The call engine hands the decoded pictures on as pixel buffers, and a view of the app draws them with `AVSampleBufferDisplayLayer` | WebRTC stays in the one file that imports it |
+| Which screen | The first sharing device in the room's list | Choosing between two shares is not built |
+| iPhone | The app also turns to landscape, a tap on the screen fills the display with it, and the phone stays awake while it shows a screen | A Mac's screen is wide, and a watcher does not touch the phone |
+| Tests | A source of generated pictures stands in for the screen | A test never captures the screen and never brings up the picker |
+
+Not built: sharing from the iPhone, the sound of what is shared, choosing between two shares,
+zooming into a screen, and a choice of sharpness against smoothness.
+
 ## Order of work
 
 1. Mac and iPhone, in Swift.
 2. Android, in Kotlin. Akira has no working Android phone, so it is tested in an emulator.
 3. Linux, Akira's gaming desktop.
+
+Windows has no place in this order yet, see [Open](#open).
 
 Within a platform: chat first, then voice, then screen sharing, then the map.
 
@@ -336,9 +391,10 @@ A Swift app on Akira's Mac and iPhone XR (iOS 18):
 
 Calls run on the home network in this round, where devices reach each other directly.
 
-Missing after round one: the live map, the Android app, the Linux app, screen sharing from the
-iPhone, ringing and notifications for calls, a relay for network pairs that cannot connect
-directly, store releases, and what [The voice room](#the-voice-room) lists as not built.
+Missing after round one: the live map, the Android app, the Windows app, the Linux app, screen
+sharing from the iPhone, ringing and notifications for calls, a relay for network pairs that
+cannot connect directly, store releases, and what [The voice room](#the-voice-room) and
+[Screen sharing](#screen-sharing) list as not built.
 
 ## Open
 
@@ -374,6 +430,11 @@ directly, store releases, and what [The voice room](#the-voice-room) lists as no
   within the 60 seconds a receiver allows.
 - Not checked: whether the Mac asks for the local network as the iPhone does.
 - The toolkit of the Linux app.
+- The Windows app: where it comes in the order of work, its toolkit, and which machine it is
+  built and tested on. Not checked: whether MDK has bindings a Windows app can use, as MarmotKit
+  is for Swift and Kotlin and Marmot C for Linux [3]. The group plays Counter-Strike 2 on
+  Windows (Akira, 2026-12-08), so sharing a game's picture from there is a use to design for:
+  30 pictures a second and 1920 pixels are Claude's guess for a Mac's desktop, not for a game.
 - The licence. Mismeet is AGPL-3.0-or-later with an app store exception; MDK is MIT. The
   repository of the WebRTC build for Apple platforms is MIT [5], and the framework in it carries
   WebRTC's own licence, BSD with three clauses (the `LICENSE` file inside the framework archive);
