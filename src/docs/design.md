@@ -577,7 +577,9 @@ Planned, Claude's proposal, not yet put to Akira part by part:
 | Guests | Whoever holds the link joins while the room lives, so its maker can mute and remove a guest | How removing holds against a guest who still has the secret |
 | Talking | A guest talks on an open microphone or voice activation: a browser tab gets no key presses while the game has the keyboard | Not tested in a browser |
 
-Open: when this is built in the [order of work](#order-of-work).
+It is built once the Linux app has its voice room: Akira, 2026-12-08, "After Linux voice", when
+asked whether then or as a page of its own right away. Until the group talks in Kannu on Linux,
+the page alone would be a voice chat on an open microphone.
 
 ## Order of work
 
