@@ -16,4 +16,4 @@ delivers, [docs/development.md](docs/development.md) what to set up once.
 | Windows | not decided | not started |
 | Android | Kotlin and Compose | not started |
 
-Linux and Windows matter most, then Android and iPhone. The Mac app is for testing.
+Linux and Windows matter most, Linux first, then Android and iPhone. The Mac app is for testing.

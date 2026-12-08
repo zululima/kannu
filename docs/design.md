@@ -432,8 +432,9 @@ iPhone simulator.
 Akira, 2026-12-08: "linux and windows are the biggest ones, then android and ios. no need for mac
 app but since were building it here too why not for testing purposes".
 
-1. Linux and Windows, the platforms the group uses most. Which of the two is built first is
-   open, see [Open](#open).
+1. Linux and Windows, the platforms the group uses most. Linux is built first: Akira,
+   2026-12-08, "Linux first", when asked which. MDK's releases hold a library built for Linux
+   and none for Windows, see [Open](#open).
 2. Android and iPhone. Akira has no working Android phone, so Android is tested in an emulator.
 
 The Mac app is for testing: every part is built and tried there first, beside the iPhone app
@@ -496,13 +497,13 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
   longer, so that a slow relay delays a link without failing it.
 - Not checked: whether the Mac asks for the local network as the iPhone does.
 - The toolkit of the Linux app.
-- Which of Linux and Windows is built first, and whether the two share code under their own
-  toolkits.
+- Whether Linux and Windows share code under their own toolkits.
 - The Windows app: its toolkit, and which machine it is built and tested on. MDK's releases
   0.21.0 to 0.23.0-rc.1 hold nothing built for Windows: MarmotKit is for Swift and Kotlin, and
   Marmot C is one archive for Linux on x86_64, with `libmarmot_c.so`, `libmarmot_c.a` and
-  `marmot.h` (read on 2026-12-08) [15]. Not checked: whether MDK builds for Windows from its
-  source, and whether Marmot C offers all that MarmotKit does. The group plays Counter-Strike 2 on
+  `marmot.h` (read on 2026-12-08) [15]. Marmot C is a C interface over the same runtime as
+  MarmotKit, by its guide [3]. Not checked: whether MDK builds for Windows from its source,
+  and whether Marmot C has every call Kannu makes. The group plays Counter-Strike 2 on
   Windows (Akira, 2026-12-08), so sharing a game's picture from there is a use to design for:
   30 pictures a second and 1920 pixels are Claude's guess for a Mac's desktop, not for a game.
 - The licence. Mismeet is AGPL-3.0-or-later with an app store exception; MDK is MIT. The
