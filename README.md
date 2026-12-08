@@ -12,6 +12,8 @@ delivers, [docs/development.md](docs/development.md) what to set up once.
 | Platform | Built with | State |
 | --- | --- | --- |
 | Mac and iPhone | Swift and SwiftUI | chat and the voice room are built and both apps are installed. The voice room carried sound both ways between the Mac and the iPhone on 2026-12-07 |
-| Android | Kotlin and Compose | second |
-| Linux | not decided | third |
-| Windows | not decided | planned, its place in the order is open |
+| Linux | not decided | not started |
+| Windows | not decided | not started |
+| Android | Kotlin and Compose | not started |
+
+Linux and Windows matter most, then Android and iPhone. The Mac app is for testing.
