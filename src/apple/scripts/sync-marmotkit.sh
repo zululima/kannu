@@ -1,7 +1,7 @@
 #!/bin/sh
-# Moves KannuCore to one MarmotKit release: the generated Swift, the privacy manifest and the
-# checksums of both binaries in Package.swift, all from the same release.
-# Usage, from the repository root: apple/scripts/sync-marmotkit.sh 0.21.0
+# Moves KannuCore to one MarmotKit release: the generated Swift, the privacy manifest, MDK's
+# licence and the checksums of both binaries in Package.swift, all from the same release.
+# Usage, from the repository root: src/apple/scripts/sync-marmotkit.sh 0.21.0
 set -eu
 
 version="${1:?usage: sync-marmotkit.sh <version>}"
@@ -20,6 +20,9 @@ for file in \
 do
     curl --fail --silent --show-error --location --remote-name "${release}/${file}"
 done
+# The release carries no licence file, so it comes from the release's tag.
+curl --fail --silent --show-error --location --output LICENSE \
+    "https://raw.githubusercontent.com/marmot-protocol/mdk/marmotkit-v${version}/LICENSE"
 
 shasum -a 256 -c "PrivacyInfo-ios-${version}.xcprivacy.sha256" "PrivacyInfo-macos-${version}.xcprivacy.sha256"
 expected="$(awk -v name="MarmotKit-${version}.swift" '$1 == "sha256" && $3 == name { print $2 }' \
@@ -39,6 +42,7 @@ ios="$(tr -d '[:space:]' < "MarmotKitFFI-${version}.xcframework.zip.swiftpm-chec
 macos="$(tr -d '[:space:]' < "MarmotKitFFI-macos-${version}.xcframework.zip.swiftpm-checksum")"
 cp "MarmotKit-${version}.swift" "$package/Sources/MarmotKit/MarmotKit.swift"
 cp "PrivacyInfo-ios-${version}.xcprivacy" "$package/Sources/MarmotKit/PrivacyInfo.xcprivacy"
+cp LICENSE "$package/Sources/MarmotKit/LICENSE"
 sed -i '' \
     -e "s/^let marmotKitVersion = .*/let marmotKitVersion = \"${version}\"/" \
     -e "s/^let marmotKitChecksumIOS = .*/let marmotKitChecksumIOS = \"${ios}\"/" \

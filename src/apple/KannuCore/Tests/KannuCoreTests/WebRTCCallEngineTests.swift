@@ -134,8 +134,8 @@ import CoreAudio
         observing.forEach { $0.cancel() }
     }
 
-    /// The rules of docs/design.md for a share: the video section is in every description from
-    /// the start, and a share begins and ends on it with no new offer or answer.
+    /// The rules of src/docs/design.md for a share: the video section is in every description
+    /// from the start, and a share begins and ends on it with no new offer or answer.
     @Test(.timeLimit(.minutes(1)))
     func aShareReachesTheOtherDeviceWithoutANewOfferAndStops() async throws {
         let screen = GeneratedScreenSource(.moving)

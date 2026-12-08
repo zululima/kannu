@@ -21,8 +21,8 @@ public struct CallPeer: Sendable, Hashable, Comparable {
     }
 }
 
-/// The voice room's events as they travel in the group. docs/design.md has the spec the other
-/// platforms implement.
+/// The voice room's events as they travel in the group. src/docs/design.md has the spec the
+/// other platforms implement.
 public enum CallSignal: Sendable, Equatable {
     case join
     case leave

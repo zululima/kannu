@@ -36,6 +36,8 @@ Akira's words:
 | Call setup | An offer and an answer per pair of devices are custom events in the group, each a complete session description with its network candidates and its certificate fingerprint. [The voice room](#the-voice-room) has the events and the rules | Claude, 2026-12-05 |
 | Call signalling | Joining and leaving a group's voice room are custom events in the group. Nothing announces a call and nothing rings | Claude, 2026-12-05 |
 | Live map | Location updates are custom events in the group, sent after a significant move, as Mismeet sends them | Claude, 2026-12-05 |
+| Repository | Public, on GitHub under Akira's own account | Akira, 2026-12-08: "Public now", after asking "why private?" |
+| Licence | The code AGPL-3.0-or-later with an app store exception, in `LICENSE` and `LICENSE-APP-STORE-EXCEPTION`, both as Mismeet has them; the rest, such as the docs and the pictures, CC BY-SA 4.0 in `LICENSE-PROSE`. MDK is MIT, and MarmotKit's generated Swift keeps MDK's licence beside it. The repository of the WebRTC build for Apple platforms is MIT [5], and the framework in it carries WebRTC's own licence, BSD with three clauses (the `LICENSE` file inside the framework archive); the Android build's licence [6] is not checked. White Noise's Mac and iPhone apps are AGPL-3.0; Kannu holds no code of theirs | Akira's licence for their own repositories, with the public repository of 2026-12-08 |
 
 Why call setup travels as custom events and no key is derived from the group: MDK's function that derives extra keys from a group,
 `safe_export_secret`, is in its Rust crate `marmot-app` but not in the Swift and Kotlin bindings
@@ -61,7 +63,7 @@ Decided while building chat, the first slice. All rows: Claude, 2026-12-05.
 | --- | --- | --- |
 | Systems | iOS 18.0 and macOS 15.0, the Mac on Apple silicon only | MarmotKit's minimums, and its Mac binary has no Intel slice [11] |
 | Bundle identifiers | `app.kannu.ios` and `app.kannu.mac`, two targets built from one set of sources | The identifiers a signing team registers stay apart per platform |
-| Project | XcodeGen spec `apple/project.yml`, Swift 6, as in Mismeet | The project file is generated, so it is never merged by hand |
+| Project | XcodeGen spec `src/apple/project.yml`, Swift 6, as in Mismeet | The project file is generated, so it is never merged by hand |
 | MarmotKit | Release 0.21.0, pinned by checksum: its binary for each platform, its generated Swift and its privacy manifest, in the local package `KannuCore` | The way its distribution guide gives for a Swift package [11] |
 | Where MarmotKit is used | One object, `KannuClient`, behind the protocol `ChatService`. Views and view models never import MarmotKit | View models are tested against a fake, with no relay and no keychain |
 | Group events | One stream in, `groupEvents()`, and one call out, `sendGroupEvent`, both on `ChatService` | The voice room's events and location updates travel this way |
@@ -435,7 +437,7 @@ has run on Linux. It is built and tested on Akira's CachyOS desktop, which runs 
 | Part | Plan | Checked |
 | --- | --- | --- |
 | Toolkit | Qt 6, the views in QML, the rest in C++ | Akira's pick, see [Decisions](#decisions) |
-| Folder | `linux/`, built with CMake: a library with everything that is not a view, and the app with the QML views, as `KannuCore` and `Kannu` are on the Mac | |
+| Folder | `src/linux/`, built with CMake: a library with everything that is not a view, and the app with the QML views, as `KannuCore` and `Kannu` are on the Mac | |
 | Marmot | Marmot C from the MDK release the Apple app's MarmotKit comes from, linked as `libmarmot_c`. One class talks to it, behind an interface, as `KannuClient` does behind `ChatService` | A build for Linux on x86_64 is in each release [15]. Not checked: that it has every call Kannu makes |
 | WebRTC | Google's WebRTC as LiveKit builds it for Linux, the build the Apple app uses for Mac and iPhone. One class uses it, behind an interface, as `WebRTCCallEngine` does behind `CallEngine` | `webrtc-linux-x64-release.zip`, 156 MB, is in LiveKit's release `webrtc-a6e4448` of 2026-12-02, beside builds for Windows and Android [16]. Not checked: which WebRTC version it holds against the Apple app's 150.7871.10, what the archive contains, and whether it links into a Qt app |
 | Sound | The microphone and the speakers through WebRTC's own audio device code | Not checked: that it works with PipeWire, which sound server the desktop runs |
@@ -531,12 +533,6 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
   and whether Marmot C has every call Kannu makes. The group plays Counter-Strike 2 on
   Windows (Akira, 2026-12-08), so sharing a game's picture from there is a use to design for:
   30 pictures a second and 1920 pixels are Claude's guess for a Mac's desktop, not for a game.
-- The licence. Mismeet is AGPL-3.0-or-later with an app store exception; MDK is MIT. The
-  repository of the WebRTC build for Apple platforms is MIT [5], and the framework in it carries
-  WebRTC's own licence, BSD with three clauses (the `LICENSE` file inside the framework archive);
-  the Android build's licence [6] is not checked. White Noise's Mac and iPhone apps are AGPL-3.0;
-  Kannu holds no code of theirs.
-- Whether the GitHub repository is public or private. None exists yet.
 - Which relay serves network pairs that cannot connect directly, such as a phone on mobile data
   [4], and how a group names it. Not checked: whether Akira's iPhone on mobile data reaches the
   Mac directly.

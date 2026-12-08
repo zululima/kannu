@@ -1,5 +1,5 @@
 // Draws Kannu's app icon, a jug, and writes every size of the AppIcon set.
-// Run from the repository root: swift apple/scripts/draw-icon.swift
+// Run from the repository root: swift src/apple/scripts/draw-icon.swift
 import CoreGraphics
 import Foundation
 import ImageIO

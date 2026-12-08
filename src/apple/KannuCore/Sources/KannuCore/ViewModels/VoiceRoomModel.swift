@@ -2,8 +2,8 @@ import Foundation
 import Observation
 
 /// The voice rooms of one account on this device: the room it is in, its links to the other
-/// devices there, and who was seen in the rooms it is not in. docs/design.md has the rules as
-/// the spec every platform follows.
+/// devices there, and who was seen in the rooms it is not in. src/docs/design.md has the rules
+/// as the spec every platform follows.
 @MainActor
 @Observable
 public final class VoiceRoomModel {

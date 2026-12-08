@@ -14,7 +14,7 @@ public struct KannuConfiguration: Sendable, Equatable {
     public var keychainService: String
 
     /// Most public relays do not carry an invitation from one account to another. Add one here
-    /// only after the relay test passed on it alone; docs/design.md lists the ones tried.
+    /// only after the relay test passed on it alone; src/docs/design.md lists the ones tried.
     public static let defaultRelays = ["wss://relay.primal.net"]
     public static let defaultDiscoveryRelays = defaultRelays + [
         "wss://relay.damus.io",

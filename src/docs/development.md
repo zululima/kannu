@@ -1,7 +1,7 @@
 # Development
 
 What a person does by hand once. The commands that generate the project, build and test are in
-[CLAUDE.md](../CLAUDE.md) and need none of this.
+[src/CLAUDE.md](../CLAUDE.md) and need none of this.
 
 ## Tools
 
@@ -23,19 +23,20 @@ identifier and the iPhone's identifier where the build commands read them; both 
 git-ignored:
 
 ```bash
-printf '<team id>\n' > apple/.team-id && printf '<device id>\n' > apple/.device-id
+printf '%s\n' "TEAM_ID_HERE" > src/apple/.team-id && \
+  printf '%s\n' "DEVICE_ID_HERE" > src/apple/.device-id
 ```
 
 `xcrun devicectl list devices` prints the iPhone's identifier.
 
 - The Mac app signs with the Apple Development certificate in the login keychain. The signed build
-  and install commands are in [CLAUDE.md](../CLAUDE.md).
+  and install commands are in [src/CLAUDE.md](../CLAUDE.md).
 - The iPhone app signs through the team's App Store Connect key, the one Mismeet uses (Akira,
-  2026-12-05: "Yes, use the key"): Xcode has no Apple Account signed in. `apple/.asc-key`,
+  2026-12-05: "Yes, use the key"): Xcode has no Apple Account signed in. `src/apple/.asc-key`,
   git-ignored, holds the key file's path and the issuer id, as Mismeet's `ios/.asc-key` does.
-- On the Mac, MarmotKit keeps each account's key in the login keychain. Not checked: whether a
-  signed build reads a key back after a rebuild without a password dialog. No account has been
-  made in the app yet.
+- On the Mac, MarmotKit keeps each account's key in the login keychain, where one item under the
+  service `app.kannu` was on 2026-12-08. Not checked: whether a signed build reads a key back
+  after a rebuild without a password dialog.
 
 ## Permissions
 
