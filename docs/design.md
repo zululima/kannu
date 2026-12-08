@@ -28,7 +28,7 @@ Akira's words:
 | Toolkits | Each platform's native one, no cross-platform toolkit | Akira, above |
 | Mac and iPhone | Swift and SwiftUI, one codebase, MarmotKit for Swift | [2] |
 | Android | Kotlin and Compose, MarmotKit for Android | [2] |
-| Linux | A native app on Marmot C; toolkit not decided | [3] |
+| Linux | A native app in C++ on Qt 6 with QML, on Marmot C. Akira, 2026-12-08: "i assume qt since ill be using kde", when asked to pick between Qt 6 with QML and GTK 4 | Akira, [3] |
 | Windows | A native app, toolkit not decided. Akira, 2026-12-08: "windows native app is also crucial because we play there cs2". Until then no app was planned (Claude, 2026-12-05) | Akira |
 | Voice and screen sharing | WebRTC, device to device: each device in a call connects directly to every other one, with no call server (Akira, 2026-12-05: "livekit server? cant we do that serverless?", then "Yes, go serverless") | [4] [5] [6] |
 | Call encryption | WebRTC's own encryption of each direct link. The two devices exchange the link's certificate fingerprints inside the Marmot group, so only a member can be at the other end | Claude, 2026-12-05 |
@@ -427,6 +427,32 @@ drawing of a screen in the app, the tap that fills the iPhone's display, landsca
 staying awake, VP8, and an iPhone XR decoding a Mac's screen. The tests were not run on the
 iPhone simulator.
 
+## The Linux app
+
+Not started. What follows is Claude's plan of 2026-12-08, written on the Mac, so nothing in it
+has run on Linux. It is built and tested on Akira's CachyOS desktop, which runs KDE Plasma.
+
+| Part | Plan | Checked |
+| --- | --- | --- |
+| Toolkit | Qt 6, the views in QML, the rest in C++ | Akira's pick, see [Decisions](#decisions) |
+| Folder | `linux/`, built with CMake: a library with everything that is not a view, and the app with the QML views, as `KannuCore` and `Kannu` are on the Mac | |
+| Marmot | Marmot C from the MDK release the Apple app's MarmotKit comes from, linked as `libmarmot_c`. One class talks to it, behind an interface, as `KannuClient` does behind `ChatService` | A build for Linux on x86_64 is in each release [15]. Not checked: that it has every call Kannu makes |
+| WebRTC | Google's WebRTC as LiveKit builds it for Linux, the build the Apple app uses for Mac and iPhone. One class uses it, behind an interface, as `WebRTCCallEngine` does behind `CallEngine` | `webrtc-linux-x64-release.zip`, 156 MB, is in LiveKit's release `webrtc-a6e4448` of 2026-12-02, beside builds for Windows and Android [16]. Not checked: which WebRTC version it holds against the Apple app's 150.7871.10, what the archive contains, and whether it links into a Qt app |
+| Sound | The microphone and the speakers through WebRTC's own audio device code | Not checked: that it works with PipeWire, which sound server the desktop runs |
+| Screen capture | The desktop portal's screen cast, which shows the system's own picker and hands over a PipeWire stream, so Kannu lists no windows itself, as on the Mac | Not checked on the desktop |
+| Keys | The desktop's keyring, never a file of Kannu's own | Not checked: which library, and what Marmot C stores by itself |
+| Texts | Written in the QML views and marked for translation there. The library returns typed values, never sentences | |
+| Tests | Of the library alone: no window, no keyring, no microphone, no picker and no network, as on the Mac. The relay tests run only when asked for | |
+
+The order within the app is the one for every platform: chat first, then the voice room, then
+screen sharing, then the map. The first step before any view: a test in which two accounts made
+through Marmot C chat in a group over the relay, as `RelayIntegrationTests` does on the Mac, and
+one in which an account made by the Linux library chats with the Mac app.
+
+The voice room and screen sharing follow the rules in [The voice room](#the-voice-room) and
+[Screen sharing](#screen-sharing). Where a rule there turns out to say too little for a second
+implementation, the rule is made clearer there first.
+
 ## Order of work
 
 Akira, 2026-12-08: "linux and windows are the biggest ones, then android and ios. no need for mac
@@ -496,7 +522,6 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
   to. Also open: whether the 30 seconds of a link should run from the offer's arrival, or be
   longer, so that a slow relay delays a link without failing it.
 - Not checked: whether the Mac asks for the local network as the iPhone does.
-- The toolkit of the Linux app.
 - Whether Linux and Windows share code under their own toolkits.
 - The Windows app: its toolkit, and which machine it is built and tested on. MDK's releases
   0.21.0 to 0.23.0-rc.1 hold nothing built for Windows: MarmotKit is for Swift and Kotlin, and
@@ -547,3 +572,4 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
 13. https://developers.cloudflare.com/realtime/turn/
 14. https://github.com/nostr-protocol/nips/blob/master/README.md#event-kinds
 15. https://github.com/marmot-protocol/mdk/releases
+16. https://github.com/livekit/rust-sdks/releases/tag/webrtc-a6e4448

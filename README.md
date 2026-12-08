@@ -12,7 +12,7 @@ delivers, [docs/development.md](docs/development.md) what to set up once.
 | Platform | Built with | State |
 | --- | --- | --- |
 | Mac and iPhone | Swift and SwiftUI | chat, the voice room and screen sharing from the Mac are built and both apps are installed. The voice room carried sound both ways between the Mac and the iPhone on 2026-12-07; screen sharing is not tried between two devices yet |
-| Linux | not decided | not started |
+| Linux | C++, Qt 6 and QML | not started |
 | Windows | not decided | not started |
 | Android | Kotlin and Compose | not started |
 
