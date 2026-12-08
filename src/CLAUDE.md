@@ -38,6 +38,14 @@ docs are given from the root.
     replaces them.
   - `scripts/`: `draw-icon.swift` draws the app icon, `sync-marmotkit.sh` moves to another
     MarmotKit release.
+- `src/linux/`: the C++ app for Linux on Qt 6, built with CMake. Its library is built, chat
+  without sign-in by key; the app is not.
+  - `CMakeLists.txt`: the build. It downloads Marmot C into `src/linux/build/deps` and checks
+    the archive against the SHA-256 it names.
+  - `core/`: `kannu_core`, everything that is not a view. `include/kannu/` holds the models,
+    `ChatService` and `KannuClient`, the one class that calls Marmot C; `src/mapping.cpp` turns
+    Marmot C's records into the models; `tests/` the GoogleTest tests, `relay_tests.cpp` among
+    them.
 - `src/android/`: the Kotlin and Compose app. Not built yet.
 
 ## Building and testing the Apple app
@@ -218,6 +226,44 @@ KANNU_RELAY_TESTS=1 KANNU_TEST_RELAYS=wss://relay.primal.net \
   `CallSignal`, `VoiceRoomModel` and `WebRTCCallEngine`.
 - WebRTC is pinned in `src/apple/KannuCore/Package.swift` by version and checksum. To move it, take
   both from the `Package.swift` of the new release of `livekit/webrtc-xcframework`.
+
+## Building and testing the Linux library
+
+It needs `cmake`, `ninja`, `gcc` and `gtest` from pacman. The commands run from the repository
+root. Configure once; the first time downloads Marmot C 0.21.0, 233 MB:
+
+```bash
+cmake -S src/linux -B src/linux/build -G Ninja
+```
+
+Build:
+
+```bash
+cmake --build src/linux/build
+```
+
+Unit tests, the verify command. They open no window, keyring, microphone or network:
+
+```bash
+ctest --test-dir src/linux/build
+```
+
+The relay test makes two throwaway accounts on the relays in `Configuration::defaultRelays()`,
+keeps their keys in memory and chats between them in a group. It runs only with
+`KANNU_RELAY_TESTS=1`, and `KANNU_TEST_RELAYS` names other relays, separated by commas:
+
+```bash
+KANNU_RELAY_TESTS=1 ctest --test-dir src/linux/build -R RelayIntegration -V
+```
+
+- Run the tests through ctest: it points the session bus at a socket that does not exist, so a
+  test that reached for the keyring would fail instead of touching it. Every test passes
+  `KannuClient` a `MemorySecretStore` as well.
+- Marmot C is pinned in `src/linux/CMakeLists.txt` by version and checksum, both from its
+  release. It moves together with MarmotKit, to the same MDK release.
+- `KannuClient::setLog` receives what Marmot answered each group event sent, each group's joins
+  and state changes, and Marmot's faults. The relay test prints them.
+- WebRTC is not in the build yet. `src/docs/design.md`, under The Linux build, says how it links.
 
 ## Rules
 

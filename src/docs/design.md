@@ -431,29 +431,123 @@ iPhone simulator.
 
 ## The Linux app
 
-Not started. What follows is Claude's plan of 2026-12-08, written on the Mac, so nothing in it
-has run on Linux. It is built and tested on Akira's CachyOS desktop, which runs KDE Plasma.
+Started on 2026-12-08 with its library, `kannu_core` under `src/linux/`, which chats through
+Marmot C and has no window yet. The plan below is Claude's of 2026-12-08, written on the Mac. The
+column Checked holds what a session on Akira's CachyOS desktop found the same evening, by the
+command, file or source it names. The desktop runs KDE Plasma 6.8.4 (`plasmashell --version`).
 
 | Part | Plan | Checked |
 | --- | --- | --- |
-| Toolkit | Qt 6, the views in QML, the rest in C++ | Akira's pick, see [Decisions](#decisions) |
-| Folder | `src/linux/`, built with CMake: a library with everything that is not a view, and the app with the QML views, as `KannuCore` and `Kannu` are on the Mac | |
-| Marmot | Marmot C from the MDK release the Apple app's MarmotKit comes from, linked as `libmarmot_c`. One class talks to it, behind an interface, as `KannuClient` does behind `ChatService` | A build for Linux on x86_64 is in each release [15]. Not checked: that it has every call Kannu makes |
-| WebRTC | Google's WebRTC as LiveKit builds it for Linux, the build the Apple app uses for Mac and iPhone. One class uses it, behind an interface, as `WebRTCCallEngine` does behind `CallEngine` | `webrtc-linux-x64-release.zip`, 156 MB, is in LiveKit's release `webrtc-a6e4448` of 2026-12-02, beside builds for Windows and Android [16]. Not checked: which WebRTC version it holds against the Apple app's 150.7871.10, what the archive contains, and whether it links into a Qt app |
-| Sound | The microphone and the speakers through WebRTC's own audio device code | Not checked: that it works with PipeWire, which sound server the desktop runs |
-| Screen capture | The desktop portal's screen cast, which shows the system's own picker and hands over a PipeWire stream, so Kannu lists no windows itself, as on the Mac | Not checked on the desktop |
-| Keys | The desktop's keyring, never a file of Kannu's own | Not checked: which library, and what Marmot C stores by itself |
-| Texts | Written in the QML views and marked for translation there. The library returns typed values, never sentences | |
-| Tests | Of the library alone: no window, no keyring, no microphone, no picker and no network, as on the Mac. The relay tests run only when asked for | |
+| Toolkit | Qt 6, the views in QML, the rest in C++ | Akira's pick, see [Decisions](#decisions). pacman: `qt6-base 6.12.1-1`, `qt6-declarative 6.12.1-1`. The Wayland platform plugin is in qt6-base (`/usr/lib/qt6/plugins/platforms/libqwayland.so`), so `qt6-wayland`, not installed, is not needed |
+| Session | | Wayland: `XDG_SESSION_TYPE=wayland`, and `loginctl` shows the session on seat0 with type wayland and desktop KDE |
+| Build tools | CMake | pacman: `cmake 4.5.1-1`, `ninja 1.13.2-3`, `gcc 16.2.1+r23+gd564253eb6c8-1` (`c++` is GCC), `clang 23.1.5-1`, `gtest 1.18.0-1`. Nothing is missing. The library builds with GCC; the WebRTC side needs clang, see WebRTC |
+| Folder | `src/linux/`, built with CMake: a library with everything that is not a view, and the app with the QML views, as `KannuCore` and `Kannu` are on the Mac | The library is built, see [The Linux build](#the-linux-build). The app is not |
+| Marmot | Marmot C from the MDK release the Apple app's MarmotKit comes from, linked as `libmarmot_c`. One class talks to it, behind an interface, as `KannuClient` does behind `ChatService` | Release `marmotc-v0.21.0` holds `marmot-c-linux-x86_64-0.21.0.zip`, 233 MB, and its `.sha256`, which matched [15]. It and `marmotkit-v0.21.0` are tags of one MDK commit, `abf100f10`, so both apps run one runtime. The archive holds `libmarmot_c.so` (111 MB, no SONAME, its newest glibc symbol version 2.39), `libmarmot_c.a` (687 MB), `marmot.h`, a pkg-config file, the guide [3] and API references for C and for the Swift and Kotlin bindings. Every MarmotKit call of `KannuClient.swift` has a C counterpart, see [Marmot C against MarmotKit](#marmot-c-against-marmotkit) |
+| WebRTC | Google's WebRTC as LiveKit builds it for Linux, the build the Apple app uses for Mac and iPhone. One class uses it, behind an interface, as `WebRTCCallEngine` does behind `CallEngine` | `webrtc-linux-x64-release.zip` of LiveKit's release `webrtc-a6e4448`, 156 MB, with the SHA-256 GitHub lists for it [16]. It is WebRTC M150: the build script syncs the `m150_release` branch of `webrtc-sdk/webrtc` [17], and the release is named for that branch's head when it was made, commit `a6e44487fb` of 2026-12-01. The Apple app's 150.7871.10 is commit `45da21b2e4` of the same branch [18], two commits later; one of the two turns on post-quantum key exchange in DTLS, X25519MLKEM768, by default [19], so the Mac offers it and Linux does not. Not checked: that the two link, which DTLS should allow by falling back to a group both have. The archive holds `lib/libwebrtc.a` (86 MB), 53047 files of headers (520 MB, 52162 of them `.h`), `args.gn`, two ninja files and `LICENSE.md`. It is built with Chromium's own libc++ (`use_custom_libcxx = true`, namespace `std::__Cr`), whose compiled code is inside `libwebrtc.a` and whose headers ship beside it [20]. A program that makes a PeerConnectionFactory with WebRTC's dummy audio device, a PeerConnection and an offer compiles with clang 23 against those headers and links, alone and with Qt 6, see [The Linux build](#the-linux-build) |
+| Sound | The microphone and the speakers through WebRTC's own audio device code | PipeWire: pacman `pipewire 1:1.6.12-1`, `pipewire-pulse 1:1.6.12-1`, `wireplumber 0.5.19-1`, no `pulseaudio`; `pactl info` names the server "PulseAudio (on PipeWire 1.6.12)". `libwebrtc.a` holds WebRTC's PulseAudio and ALSA devices, which load `libpulse.so.0` or `libasound.so.2` when they start, and `libpulse 17.0` is installed. Not checked: that a call's sound works, which needs the microphone |
+| Screen capture | The desktop portal's screen cast, which shows the system's own picker and hands over a PipeWire stream, so Kannu lists no windows itself, as on the Mac | pacman: `xdg-desktop-portal 1.22.1-2`, `xdg-desktop-portal-kde 6.8.4-1`, running as the user services `xdg-desktop-portal` and `plasma-xdg-desktop-portal-kde`. The KDE backend serves ScreenCast, and the portal reports ScreenCast version 6 with monitor, window and virtual sources (`busctl --user get-property`, `AvailableSourceTypes` 7). WebRTC is built with `rtc_use_pipewire = true` and loads `libpipewire-0.3.so.0` at run time; `libpipewire 1:1.6.12-1` is installed. Not tried: a screen cast, which brings up the picker |
+| Keys | The desktop's keyring, never a file of Kannu's own | Marmot C keeps account keys in the Secret Service over D-Bus, through `zbus-secret-service-keyring-store` [21], under the deployment's keychain service, unless the app passes a store of its own. Here KWallet's `ksecretd` owns `org.freedesktop.secrets` on the session bus (`busctl --user list`). Marmot C keeps no other key there: each database key is derived from the account's secret and a salt of that database [22]. Not tried: a key in the Secret Service; the tests leave it untouched |
+| Texts | Written in the QML views and marked for translation there. The library returns typed values, never sentences | The library returns typed values. No view yet |
+| Tests | Of the library alone: no window, no keyring, no microphone, no picker and no network, as on the Mac. The relay tests run only when asked for | Built, see [What the Linux tests showed](#what-the-linux-tests-showed) |
 
 The order within the app is the one for every platform: chat first, then the voice room, then
 screen sharing, then the map. The first step before any view: a test in which two accounts made
 through Marmot C chat in a group over the relay, as `RelayIntegrationTests` does on the Mac, and
-one in which an account made by the Linux library chats with the Mac app.
+one in which an account made by the Linux library chats with the Mac app. The first is built, the
+second is not.
 
 The voice room and screen sharing follow the rules in [The voice room](#the-voice-room) and
 [Screen sharing](#screen-sharing). Where a rule there turns out to say too little for a second
 implementation, the rule is made clearer there first.
+
+### The Linux build
+
+All rows: Claude, 2026-12-08.
+
+| Part | Decision | Why |
+| --- | --- | --- |
+| Library | `kannu_core`, a static library in C++20 that uses no Qt: the models, `ChatService` and `KannuClient`, which is the one class that calls Marmot C. The view models come later, as a Qt layer over it | The QML views need QObject view models, while the client below them could serve a Windows app on another toolkit, see [Open](#open) |
+| Threads | Every `ChatService` call blocks until Marmot C answers. The chat list, a conversation and the group events reach handlers on threads of the client, each a `Subscription` that stops when it is destroyed | Marmot C's calls block, by its guide's rules [3]. The app makes them off its UI thread |
+| Marmot C | `libmarmot_c.so` of the release archive, which CMake downloads into `src/linux/build/deps` and checks against the SHA-256 in `src/linux/CMakeLists.txt` | The static library is 687 MB. The `.so` has no SONAME, so it is linked by name and found through the build's RPATH. How an installed app finds it is open |
+| Storage | `$XDG_DATA_HOME/kannu/marmot`, or `~/.local/share/kannu/marmot` when that is unset or relative, mode 700, the path with its links resolved | The place the XDG Base Directory spec gives user data. Marmot C refuses a root with a link in its path: "open directory component ... Not a directory", in the test of 2026-12-08 |
+| Account keys | Marmot C's default, the Secret Service, under the service `app.kannu` | As on the Mac. The tests pass their own store and point the session bus at a socket that does not exist, so a call that reached for the keyring would fail |
+| Services and what others can see | As on the Mac: the neutral deployment, attachments left to the app, no avatar fetches, no client name | See [The Mac and iPhone app](#the-mac-and-iphone-app) |
+| Sign-in | The first step builds a new account only. Signing in with an existing key is not built | Its C calls exist, see below |
+| WebRTC | Behind one shared library of Kannu's own that exports C functions only. It is built with clang against WebRTC's libc++, with every symbol of `libwebrtc.a` hidden (`-Wl,--exclude-libs,ALL`). Qt, `kannu_core` and the app use the system's libstdc++ | Two standard libraries meet in one program. Linked straight into a Qt program, WebRTC's `operator new` and `operator delete` became the program's, for Qt too (`nm -D` showed `_Znwm` and `_ZdlPv` exported). Sealed, the library exported one symbol. LiveKit's build script calls the libc++ an ABI contract: libstdc++ lays out `std::span` differently [20] |
+| Video codecs | The app builds its own codec factories from WebRTC's template headers: H.264 through OpenH264 and FFmpeg, and VP8 | `libwebrtc.a` has neither `EnableMediaWithDefaults` nor built-in video factories: the probe's first link failed on the former |
+| Tests | GoogleTest, run by ctest | On the desktop already, and ctest runs each test in a process of its own |
+
+How the WebRTC probe was built, so the call step can start from it. The compiler is clang 23 with
+`-std=c++20 -fno-exceptions -nostdinc++`, WebRTC's libc++ headers as system headers
+(`include/third_party/libc++/src/include`, `include/third_party/libc++abi/src/include`), the
+includes `include`, `include/buildtools/third_party/libc++`, `include/out-x64-release/gen`,
+`include/third_party/abseil-cpp`, `include/third_party/libyuv/include`, and the defines
+`WEBRTC_POSIX`, `WEBRTC_LINUX`, `WEBRTC_USE_H264`, `NDEBUG`,
+`_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE`,
+`_LIBCPP_DISABLE_VISIBILITY_ANNOTATIONS`, `_LIBCXXABI_DISABLE_VISIBILITY_ANNOTATIONS`,
+`_LIBCPP_INSTRUMENTED_WITH_ASAN=0` and `ABSL_ALLOCATOR_NOTHROW=1`, all as WebRTC's own ninja
+files have them. It links with `-nostdlib++ -pthread`, `libwebrtc.a`, `-ldl -lm -lX11`; `libX11`
+answers `XOpenDisplay` and `XQueryKeymap`. Not tried: GCC against WebRTC's headers.
+
+### Marmot C against MarmotKit
+
+Every MarmotKit call `src/apple/KannuCore/Sources/KannuCore/Client/KannuClient.swift` makes, with
+its counterpart in `marmot.h` of Marmot C 0.21.0. None is missing. Two differences hold
+throughout: an error is a `MarmotStatus` with its text from `marmot_last_error_message`, and a
+subscription has a blocking `next` with a timeout, or a callback, in place of `nextCancellable`.
+
+| MarmotKit | Marmot C |
+| --- | --- |
+| `marmotDeploymentNeutral()`, `keychainService` | `marmot_deployment_neutral`, `marmot_deployment_set_keychain_service` |
+| `MarmotOptions` with a `SecretStore`, `.hostManaged` attachments, `disablePublicAvatarAcquisition` | `MarmotClientOptions` with a `MarmotSecretStore` table of callbacks, `MARMOT_ATTACHMENT_ACQUISITION_MODE_HOST_MANAGED`, `disable_public_avatar_acquisition` |
+| `Marmot.newWithConfiguration` | `marmot_client_new_with_configuration` |
+| `start`, `shutdownAndClose`, `storageIsClosed`, `notifyConnectivityRestored` | `marmot_client_start`, `marmot_client_shutdown_and_close`, `marmot_storage_is_closed`, `marmot_notify_connectivity_restored` |
+| `subscribeEvents` | `marmot_subscribe_events`, `marmot_events_subscription_next` |
+| `listAccounts`, `createIdentityWithProfile`, `accountSetupReadiness`, `removeAccount` | `marmot_list_accounts`, `marmot_create_identity_with_profile`, `marmot_account_setup_readiness`, `marmot_remove_account` |
+| `npub`, `displayName`, `defaultProfilePseudonym`, `normalizeMemberRef` | `marmot_npub`, `marmot_display_name`, `marmot_default_profile_pseudonym`, `marmot_normalize_member_ref` |
+| `beginOnboarding` with `OnboardingOptionsFfi` | `marmot_begin_onboarding_with_options` with its two flags |
+| `onboardingSnapshot`, `subscribeOnboarding`, `runOnboarding` | `marmot_onboarding_snapshot`, `marmot_subscribe_onboarding` with `marmot_onboarding_subscription_snapshot` and `_next`, `marmot_run_onboarding` |
+| `retryOnboardingStep`, `continueOnboardingWithout`, `proposeOnboardingRecommendedRelays`, `cancelOnboardingRepair` | `marmot_retry_onboarding_step`, `marmot_continue_onboarding_without`, `marmot_propose_onboarding_recommended_relays`, `marmot_cancel_onboarding_repair` |
+| `approveOnboardingRepair`, `approveOnboardingRepairInEpoch` | `marmot_approve_onboarding_repair`, `marmot_approve_onboarding_repair_in_epoch` |
+| `acknowledgeOnboardingSingleDevice`, `acknowledgeOnboardingSingleDeviceInEpoch` | `marmot_acknowledge_onboarding_single_device`, `marmot_acknowledge_onboarding_single_device_in_epoch` |
+| `cancelOnboarding` | `marmot_cancel_onboarding` |
+| `createGroup`, `inviteMembers`, `acceptGroupInvite`, `declineGroupInvite`, `groupMembers` | `marmot_create_group`, `marmot_invite_members`, `marmot_accept_group_invite`, `marmot_decline_group_invite`, `marmot_group_members` |
+| `openChatListWindow` | `marmot_open_chat_list_window`, `marmot_chat_list_window_subscription_snapshot` and `_next` |
+| `openConversationWindow` | `marmot_open_conversation_window`, `marmot_conversation_window_subscription_snapshot`, `_next` and `_cancel` |
+| `sendTextWithClientToken`, `markTimelineMessageRead`, `sendCustomEvent` | `marmot_send_text_with_client_token`, `marmot_mark_timeline_message_read`, `marmot_send_custom_event` |
+
+`kannu_core` calls all of them but the sign-in ones. The Mac's relay test also calls
+`createIdentity` and `revealNsec`, which are `marmot_create_identity` and `marmot_reveal_nsec`.
+
+### What the Linux tests showed
+
+On 2026-12-08, on the CachyOS desktop.
+
+- The 23 tests of `kannu_core` pass in 0.1 seconds, and pass again inside a namespace with no
+  network (`unshare -rn`). They open Marmot C's real runtime on a temporary root without starting
+  it, and map hand-made Marmot C records. A second client on the same root is refused with
+  `RuntimeBusy`, as on the Mac.
+- The WebRTC probe made a PeerConnectionFactory with the dummy audio device, a PeerConnection
+  with an audio and a video section, and an offer of about 4470 bytes with opus, VP8 and H.264, alone
+  and inside a Qt 6 program that also linked Qt Qml and Qt Quick. It loaded neither `libpulse`,
+  `libpipewire` nor `libasound` (`LD_DEBUG=files`).
+- The relay test over `relay.primal.net`, started at 19:17:10 EET: both accounts were created,
+  and Alice's was not published within the test's 60 seconds, so the test stopped there. That
+  run logged nothing more; the log of Marmot's faults was added after it.
+- The same test over `nos.lol` at 19:19:37 EET: both accounts were published within a second,
+  and Bob was reported not added, `lookupIncomplete`, as `nos.lol` reported the Mac's invitee,
+  see [Relays](#relays). So this client publishes accounts. Alice's staying unpublished on
+  `relay.primal.net` matches the Mac's failed publishes there the same afternoon, see
+  [What the tests showed](#what-the-tests-showed), whose open question holds here too.
+- The relay test over `relay.primal.net` again at 20:05:00 EET, with the log of Marmot's faults:
+  for both accounts Marmot reported "generated account publication retry scheduled: transport"
+  after 13 and again after 29 seconds, then "generated account publication deferred: transport"
+  after 41 seconds. Alice's account stayed `publishing` until the test stopped after 62
+  seconds. The first fault came after 13 seconds, as the Mac's "publish failed: send event timed
+  out" did that afternoon.
+
+Not built: signing in with an existing key, the view models, the app, the voice room, screen
+sharing, the map, and the test in which an account of the Linux library chats with the Mac app.
 
 ## Order of work
 
@@ -524,13 +618,21 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
   to. Also open: whether the 30 seconds of a link should run from the offer's arrival, or be
   longer, so that a slow relay delays a link without failing it.
 - Not checked: whether the Mac asks for the local network as the iPhone does.
-- Whether Linux and Windows share code under their own toolkits.
+- Whether Linux and Windows share code under their own toolkits. `kannu_core` uses no Qt, so a
+  Windows app could take it, given a Marmot C built for Windows.
+- How an installed Linux app finds `libmarmot_c.so`, which has no SONAME, or whether it links
+  Marmot C's static library of 687 MB instead.
+- What `libwebrtc.a` brings into the Linux app's licence. Its `LICENSE.md` lists FFmpeg,
+  OpenH264, libvpx, libaom, dav1d, BoringSSL and others, and the FFmpeg part opens with the text
+  of the GPL version 2. Not checked: which licence covers the FFmpeg code that the H.264 decoder
+  links, and what follows for the Linux app and for a store release.
 - The Windows app: its toolkit, and which machine it is built and tested on. MDK's releases
   0.21.0 to 0.23.0-rc.1 hold nothing built for Windows: MarmotKit is for Swift and Kotlin, and
   Marmot C is one archive for Linux on x86_64, with `libmarmot_c.so`, `libmarmot_c.a` and
   `marmot.h` (read on 2026-12-08) [15]. Marmot C is a C interface over the same runtime as
-  MarmotKit, by its guide [3]. Not checked: whether MDK builds for Windows from its source,
-  and whether Marmot C has every call Kannu makes. The group plays Counter-Strike 2 on
+  MarmotKit, by its guide [3]. It has every call Kannu makes, see
+  [Marmot C against MarmotKit](#marmot-c-against-marmotkit). Not checked: whether MDK builds
+  for Windows from its source. The group plays Counter-Strike 2 on
   Windows (Akira, 2026-12-08), so sharing a game's picture from there is a use to design for:
   30 pictures a second and 1920 pixels are Claude's guess for a Mac's desktop, not for a game.
 - Which relay serves network pairs that cannot connect directly, such as a phone on mobile data
@@ -555,7 +657,7 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
 
 1. https://github.com/marmot-protocol/mdk
 2. https://github.com/marmot-protocol/mdk/blob/marmotkit-v0.21.0/crates/marmot-uniffi/README.md
-3. https://github.com/marmot-protocol/mdk/blob/master/crates/marmot-c/README.md
+3. https://github.com/marmot-protocol/mdk/blob/marmotc-v0.21.0/crates/marmot-c/README.md
 4. https://webrtc.org/getting-started/turn-server
 5. https://github.com/livekit/webrtc-xcframework
 6. https://github.com/webrtc-sdk/android
@@ -569,3 +671,9 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
 14. https://github.com/nostr-protocol/nips/blob/master/README.md#event-kinds
 15. https://github.com/marmot-protocol/mdk/releases
 16. https://github.com/livekit/rust-sdks/releases/tag/webrtc-a6e4448
+17. https://github.com/livekit/rust-sdks/blob/webrtc-a6e4448/webrtc-sys/libwebrtc/.gclient
+18. https://github.com/webrtc-sdk/webrtc-build/blob/53945b3410b403cdcd1a96cd691102932d94fae6/VERSION
+19. https://github.com/webrtc-sdk/webrtc/compare/a6e44487fb...45da21b2e48019b9b7c4ef158e73aad7cfb7793e
+20. https://github.com/livekit/rust-sdks/blob/webrtc-a6e4448/webrtc-sys/libwebrtc/build_linux.sh
+21. https://github.com/marmot-protocol/mdk/blob/marmotc-v0.21.0/crates/marmot-account/Cargo.toml
+22. https://github.com/marmot-protocol/mdk/blob/marmotc-v0.21.0/crates/marmot-app/src/sqlcipher.rs

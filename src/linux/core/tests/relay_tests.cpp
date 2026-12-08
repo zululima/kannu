@@ -1,0 +1,289 @@
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <functional>
+#include <mutex>
+#include <random>
+#include <set>
+#include <sstream>
+#include <thread>
+
+#include "kannu/kannu_client.h"
+#include "memory_secret_store.h"
+#include "temporary_folder.h"
+
+// Talks to the public relays in Configuration::defaultRelays(), so it runs only when
+// KANNU_RELAY_TESTS=1 is in the environment. KANNU_TEST_RELAYS, a comma-separated list, tries
+// other relays instead. Every key is made here, kept in memory and thrown away; the accounts
+// publish only the default profile Marmot C makes for a new identity.
+namespace kannu {
+
+void PrintTo(const MemberOutcome& outcome, std::ostream* out) {
+    static constexpr const char* names[] = {"added", "notReachable", "needsAppUpdate",
+                                            "noInboxRelay", "lookupIncomplete"};
+    *out << outcome.id.substr(0, 8) << " " << names[int(outcome.status)];
+}
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+std::vector<std::string> testRelays() {
+    const char* list = std::getenv("KANNU_TEST_RELAYS");
+    if (!list || !*list) return Configuration::defaultRelays();
+    std::vector<std::string> relays;
+    std::stringstream stream(list);
+    for (std::string relay; std::getline(stream, relay, ',');)
+        if (!relay.empty()) relays.push_back(relay);
+    return relays;
+}
+
+Configuration configuration(const test::TemporaryFolder& folder, const std::string& name) {
+    Configuration configuration = folder.configuration(name);
+    configuration.relays = testRelays();
+    configuration.inboxRelays = configuration.relays;
+    configuration.discoveryRelays = configuration.relays;
+    return configuration;
+}
+
+class StageLog {
+public:
+    void stage(const std::string& text) const {
+        const auto seconds =
+            std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - start_).count();
+        std::printf("[relay test +%llds] %s\n", static_cast<long long>(seconds), text.c_str());
+        std::fflush(stdout);
+    }
+
+private:
+    Clock::time_point start_ = Clock::now();
+};
+
+// The newest value a subscription delivered.
+template <typename Value>
+class Latest {
+public:
+    void set(Value value) {
+        std::lock_guard lock(mutex_);
+        value_ = std::move(value);
+    }
+    std::optional<Value> get() {
+        std::lock_guard lock(mutex_);
+        return value_;
+    }
+
+private:
+    std::mutex mutex_;
+    std::optional<Value> value_;
+};
+
+class Collected {
+public:
+    void add(const GroupEvent& event) {
+        std::lock_guard lock(mutex_);
+        events_.push_back(event);
+    }
+    std::vector<GroupEvent> values() {
+        std::lock_guard lock(mutex_);
+        return events_;
+    }
+
+private:
+    std::mutex mutex_;
+    std::vector<GroupEvent> events_;
+};
+
+struct TimedOut : std::runtime_error {
+    explicit TimedOut(const std::string& stage)
+        : std::runtime_error("timed out waiting until " + stage) {}
+};
+
+void waitUntil(const std::string& stage, const std::function<bool()>& condition,
+               std::chrono::seconds limit = std::chrono::seconds(60)) {
+    const auto deadline = Clock::now() + limit;
+    while (!condition()) {
+        if (Clock::now() > deadline) throw TimedOut(stage);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+}
+
+std::string shortToken() {
+    std::random_device device;
+    char text[9];
+    std::snprintf(text, sizeof text, "%08x", device());
+    return text;
+}
+
+const std::string* textOf(const MessageContent& content) {
+    return std::get_if<std::string>(&content);
+}
+
+bool reads(const std::optional<Conversation>& view, const std::string& text,
+           const std::string& sender) {
+    if (!view) return false;
+    for (const auto& message : view->messages) {
+        const auto* shown = textOf(message.content);
+        if (shown && *shown == text && message.senderId == sender && !message.isOwn) return true;
+    }
+    return false;
+}
+
+TEST(RelayIntegration, twoAccountsChatInAGroup) {
+    const char* enabled = std::getenv("KANNU_RELAY_TESTS");
+    if (!enabled || std::string(enabled) != "1") GTEST_SKIP() << "set KANNU_RELAY_TESTS=1";
+
+    test::TemporaryFolder folder;
+    StageLog log;
+    KannuClient alice(configuration(folder, "alice"), std::make_shared<test::MemorySecretStore>());
+    KannuClient bob(configuration(folder, "bob"), std::make_shared<test::MemorySecretStore>());
+    alice.setLog([&](const std::string& line) { log.stage("Alice's Marmot: " + line); });
+    bob.setLog([&](const std::string& line) { log.stage("Bob's Marmot: " + line); });
+    alice.start();
+    bob.start();
+    const Account aliceAccount = alice.createAccount();
+    const Account bobAccount = bob.createAccount();
+    log.stage("both accounts created on this device");
+
+    auto published = [&](KannuClient& client, const Account& account, const std::string& name) {
+        static constexpr const char* names[] = {"initializing", "localReady", "publishing",
+                                                "networkReady", "recoveryRequired"};
+        AccountSetupState last = AccountSetupState::initializing;
+        try {
+            waitUntil(name + "'s account is published", [&] {
+                const AccountSetupState state = client.setupState(account);
+                if (state != last) log.stage(name + "'s account is " + names[int(state)]);
+                last = state;
+                return state == AccountSetupState::networkReady;
+            });
+        } catch (const TimedOut&) {
+            throw TimedOut(name + "'s account is published; it stayed " + names[int(last)]);
+        }
+    };
+    published(alice, aliceAccount, "Alice");
+    published(bob, bobAccount, "Bob");
+    log.stage("both accounts published their relay lists and KeyPackage");
+
+    Latest<std::vector<Chat>> bobChats;
+    auto bobChatFeed = bob.chats(
+        bobAccount, [&](std::vector<Chat> chats) { bobChats.set(std::move(chats)); },
+        [&](const Error& error) {
+            log.stage(std::string("Bob's chat list failed: ") + error.what());
+        });
+    Collected bobEvents;
+    auto bobEventFeed = bob.groupEvents([&](const GroupEvent& event) { bobEvents.add(event); });
+
+    const GroupCreation creation = alice.createGroup("Kannu relay test", {}, aliceAccount);
+    ASSERT_TRUE(creation.groupId);
+    const std::string groupId = *creation.groupId;
+    const Member invitee = alice.resolveMember(bobAccount.npub);
+    EXPECT_EQ(invitee.id, bobAccount.id);
+    const auto outcomes = alice.invite({invitee}, groupId, aliceAccount);
+    ASSERT_EQ(outcomes,
+              (std::vector<MemberOutcome>{{bobAccount.id, MemberOutcome::Status::added}}));
+    log.stage("Alice created the group and invited Bob by npub");
+
+    auto bobHas = [&](bool invitation) {
+        auto chats = bobChats.get();
+        if (!chats) return false;
+        for (const auto& chat : *chats)
+            if (chat.id == groupId && chat.isInvitation == invitation) return true;
+        return false;
+    };
+    waitUntil("Bob sees the invitation", [&] { return bobHas(true); });
+    log.stage("Bob's chat list shows the invitation");
+    bob.acceptInvitation(groupId, bobAccount);
+    waitUntil("Bob's chat list shows the group as joined", [&] { return bobHas(false); });
+    log.stage("Bob accepted");
+
+    Latest<Conversation> aliceView;
+    Latest<Conversation> bobView;
+    auto aliceFeed = alice.conversation(
+        groupId, aliceAccount, [&](Conversation next) { aliceView.set(std::move(next)); }, {});
+    auto bobFeed = bob.conversation(
+        groupId, bobAccount, [&](Conversation next) { bobView.set(std::move(next)); }, {});
+    waitUntil("both may send", [&] {
+        auto atAlice = aliceView.get();
+        auto atBob = bobView.get();
+        return atAlice && atAlice->canSend && atBob && atBob->canSend;
+    });
+
+    const std::string fromAlice = "Moi Bob " + shortToken();
+    alice.sendText(fromAlice, groupId, aliceAccount);
+    waitUntil("Bob reads Alice's message",
+              [&] { return reads(bobView.get(), fromAlice, aliceAccount.id); });
+    log.stage("Alice's text reached Bob");
+
+    const std::string fromBob = "Moi Alice " + shortToken();
+    bob.sendText(fromBob, groupId, bobAccount);
+    waitUntil("Alice reads Bob's message",
+              [&] { return reads(aliceView.get(), fromBob, bobAccount.id); });
+    log.stage("Bob's text reached Alice");
+
+    waitUntil("Alice's own message is marked sent", [&] {
+        auto view = aliceView.get();
+        if (!view) return false;
+        for (const auto& message : view->messages) {
+            const auto* shown = textOf(message.content);
+            if (shown && *shown == fromAlice && message.delivery == Delivery::sent) return true;
+        }
+        return false;
+    });
+    waitUntil("Bob's chat list previews the newest message", [&] {
+        auto chats = bobChats.get();
+        if (!chats) return false;
+        for (const auto& chat : *chats) {
+            if (chat.id != groupId || !chat.preview) continue;
+            const auto* shown = textOf(chat.preview->content);
+            return shown && *shown == fromBob;
+        }
+        return false;
+    });
+
+    // What voice, screen sharing and the map will use: an app-defined event in the group.
+    const std::uint64_t customKind = 4242;
+    const std::string probe = "{\"probe\":true}";
+    alice.sendGroupEvent(customKind, probe, {{"t", "kannu-test"}}, groupId, aliceAccount);
+    waitUntil("Bob's event stream delivers the app-defined event", [&] {
+        auto events = bobEvents.values();
+        for (const auto& event : events) {
+            const auto* message = std::get_if<GroupMessage>(&event.payload);
+            if (event.groupId == groupId && message && message->kind == customKind &&
+                message->content == probe && message->senderId == aliceAccount.id) {
+                for (const auto& tag : message->tags)
+                    if (tag == std::vector<std::string>{"t", "kannu-test"}) return true;
+            }
+        }
+        return false;
+    });
+    log.stage("an app-defined event reached Bob's group event stream");
+    bool chatInStream = false;
+    for (const auto& event : bobEvents.values()) {
+        const auto* message = std::get_if<GroupMessage>(&event.payload);
+        if (message && message->kind == GroupMessage::chatKind && message->content == fromAlice)
+            chatInStream = true;
+    }
+    EXPECT_TRUE(chatInStream);
+    auto view = bobView.get();
+    ASSERT_TRUE(view);
+    for (const auto& message : view->messages) {
+        const auto* shown = textOf(message.content);
+        EXPECT_FALSE(shown && *shown == probe);
+    }
+
+    std::set<std::string> memberIds;
+    for (const auto& member : bob.members(groupId, bobAccount)) memberIds.insert(member.id);
+    EXPECT_EQ(memberIds, (std::set<std::string>{aliceAccount.id, bobAccount.id}));
+    log.stage("Bob's device lists both accounts as members");
+
+    aliceFeed.reset();
+    bobFeed.reset();
+    bobChatFeed.reset();
+    bobEventFeed.reset();
+    alice.close();
+    bob.close();
+}
+
+}  // namespace
+}  // namespace kannu
