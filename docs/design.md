@@ -498,9 +498,11 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
 - The toolkit of the Linux app.
 - Which of Linux and Windows is built first, and whether the two share code under their own
   toolkits.
-- The Windows app: its toolkit, and which machine it is built and tested on. Not checked:
-  whether MDK has bindings a Windows app can use, as MarmotKit is for Swift and Kotlin and
-  Marmot C for Linux [3]. The group plays Counter-Strike 2 on
+- The Windows app: its toolkit, and which machine it is built and tested on. MDK's releases
+  0.21.0 to 0.23.0-rc.1 hold nothing built for Windows: MarmotKit is for Swift and Kotlin, and
+  Marmot C is one archive for Linux on x86_64, with `libmarmot_c.so`, `libmarmot_c.a` and
+  `marmot.h` (read on 2026-12-08) [15]. Not checked: whether MDK builds for Windows from its
+  source, and whether Marmot C offers all that MarmotKit does. The group plays Counter-Strike 2 on
   Windows (Akira, 2026-12-08), so sharing a game's picture from there is a use to design for:
   30 pictures a second and 1920 pixels are Claude's guess for a Mac's desktop, not for a game.
 - The licence. Mismeet is AGPL-3.0-or-later with an app store exception; MDK is MIT. The
@@ -543,3 +545,4 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
 12. https://github.com/stasel/WebRTC
 13. https://developers.cloudflare.com/realtime/turn/
 14. https://github.com/nostr-protocol/nips/blob/master/README.md#event-kinds
+15. https://github.com/marmot-protocol/mdk/releases
