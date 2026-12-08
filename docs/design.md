@@ -306,6 +306,26 @@ its own account, in a group the Mac created and invited the iPhone to:
   relay test, each on the one relay, and the group stayed at epoch 1 from the invitation to
   the leave.
 
+On 2026-12-08, between the same two apps in the group "Hunt", from 17:20 to 17:32, no link formed:
+
+- MarmotKit answered every join, offer and leave of both devices with `completionUnknown,
+  published 0`, 13 to 14 seconds after the event's timestamp. The day before it answered
+  `published`.
+- The events still arrived, 39 to 43 seconds after their timestamp, where they took under a
+  second the day before. One leave arrived after 176 seconds.
+- The iPhone's join reached the Mac 41 seconds old, inside the 60 seconds, so the Mac opened a
+  link and sent its offer. The offer reached the iPhone 43 seconds old, 13 seconds after the
+  Mac's link had failed at its 30 seconds. With the rules as they are, a relay that delivers
+  after 40 seconds lets no link form.
+- Between 17:32 and 17:36 the relay answered a plain read, a `REQ`, in 0.24 seconds, while the
+  relay test's new account failed twice with "publish failed: send event timed out" after 13
+  seconds. The same test published its account to `nos.lol` in those minutes. The Mac was on
+  the home network with no VPN.
+
+Not checked: whether `relay.primal.net` took events that slowly from everyone or only from this
+address, which the relay tests of the same day had sent new accounts from, and which network
+the iPhone was on.
+
 Not tested: the STUN server, two devices on different networks, a phone on mobile data, more
 than two devices with sound, and a call while the iPhone app is in the background. Not checked:
 which network each device was on in the test of 2026-12-07, and which addresses the link used.
@@ -394,11 +414,18 @@ only. Generated pictures stood in for the screen.
 - A source that ended by itself ended the share, and an offer with no video section left its
   link without a screen.
 
-Not tested: everything on a real screen, which is the system's picker, any permission macOS asks
-for, the capture in the Mac's sandbox and a share stopped from the menu bar. Nor the drawing of
-a screen in the app, the share button, the tap that fills the iPhone's display, landscape, the
-iPhone staying awake, VP8, and an iPhone XR decoding a Mac's screen. The tests were not run on
-the iPhone simulator.
+On 2026-12-08, in the signed Mac app in its sandbox, in the room of the test the voice room's
+section gives for that day:
+
+- The share button brought up the system's picker. Akira picked, and the capture started 60
+  milliseconds after Kannu asked for it, by the system log, so macOS put no permission question
+  in between.
+- No link formed in that test, so no picture left the Mac.
+
+Not tested: whether the capture hands out pictures, a share stopped from the menu bar, the
+drawing of a screen in the app, the tap that fills the iPhone's display, landscape, the iPhone
+staying awake, VP8, and an iPhone XR decoding a Mac's screen. The tests were not run on the
+iPhone simulator.
 
 ## Order of work
 
@@ -435,7 +462,9 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
 
 - Which relays Kannu uses. One relay run by one company carries every invitation today. The
   choices: a relay of Kannu's own, White Noise's relays if the Internet
-  Privacy Foundation agrees, or Primal's alone.
+  Privacy Foundation agrees, or Primal's alone. On 2026-12-08 that one relay took events so
+  slowly that the voice room could not link two devices, see
+  [What the tests showed](#what-the-tests-showed).
 - Where pictures and files go. With no media server named, a new group is text only [2].
 - Whether the voice room's events and location updates should stay in each member's message
   database, where MarmotKit stores a custom event like a message. Every join leaves a join there,
@@ -461,8 +490,10 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
   logs are read first.
 - What the room does when MarmotKit answers a join, an offer or an answer with
   `acceptedPending` or `completionUnknown`. Today it shows the device in the room as if the
-  event went out. Not checked: when MarmotKit sends a held event, and whether it then arrives
-  within the 60 seconds a receiver allows.
+  event went out. On 2026-12-08 every event answered `completionUnknown` arrived, 39 to 43
+  seconds after its timestamp and once after 176. Not checked: what `acceptedPending` leads
+  to. Also open: whether the 30 seconds of a link should run from the offer's arrival, or be
+  longer, so that a slow relay delays a link without failing it.
 - Not checked: whether the Mac asks for the local network as the iPhone does.
 - The toolkit of the Linux app.
 - Which of Linux and Windows is built first, and whether the two share code under their own
