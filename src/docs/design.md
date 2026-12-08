@@ -37,6 +37,7 @@ Akira's words:
 | Call signalling | Joining and leaving a group's voice room are custom events in the group. Nothing announces a call and nothing rings | Claude, 2026-12-05 |
 | Live map | Location updates are custom events in the group, sent after a significant move, as Mismeet sends them | Claude, 2026-12-05 |
 | Repository | Public, on GitHub under Akira's own account | Akira, 2026-12-08: "Public now", after asking "why private?" |
+| Guest rooms | A temporary voice room that people outside the group join from a browser by a link, with direct links as in the group's room, see [Guest rooms](#guest-rooms) | Akira, 2026-12-08, below |
 | Licence | The code AGPL-3.0-or-later with an app store exception, in `LICENSE` and `LICENSE-APP-STORE-EXCEPTION`, both as Mismeet has them; the rest, such as the docs and the pictures, CC BY-SA 4.0 in `LICENSE-PROSE`. MDK is MIT, and MarmotKit's generated Swift keeps MDK's licence beside it. The repository of the WebRTC build for Apple platforms is MIT [5], and the framework in it carries WebRTC's own licence, BSD with three clauses (the `LICENSE` file inside the framework archive); the Android build's licence [6] is not checked. White Noise's Mac and iPhone apps are AGPL-3.0; Kannu holds no code of theirs | Akira's licence for their own repositories, with the public repository of 2026-12-08 |
 
 Why call setup travels as custom events and no key is derived from the group: MDK's function that derives extra keys from a group,
@@ -548,6 +549,35 @@ On 2026-12-08, on the CachyOS desktop.
 
 Not built: signing in with an existing key, the view models, the app, the voice room, screen
 sharing, the map, and the test in which an account of the Linux library chats with the Mac app.
+
+## Guest rooms
+
+Akira, 2026-12-08: "can we make it so that we can just give cs random players a link and they
+can join a temporary channel for only during the match and they can join from browser?" The
+players are strangers a Counter-Strike match puts on the group's team. Nothing of it is built.
+
+Decided:
+
+- Links are direct, as in the group's room, with no relay server for the sound. Akira,
+  2026-12-08: "Yes, direct is fine", when asked "May random players in a guest room see your IP
+  address?". So every person in a guest room sees the address of every other, and a stranger
+  who has an address can flood that connection. A guest room and a group's room also share the
+  open item on devices that cannot reach each other directly, see
+  [Not built](#not-built).
+
+Planned, Claude's proposal, not yet put to Akira part by part:
+
+| Part | Plan | Not checked |
+| --- | --- | --- |
+| Room | A voice room of its own, outside every Marmot group. A guest gets no chat, no map and no key of the group | Whether the group's members join it from their app or from the page |
+| Link | It carries a random secret after its `#`, which a browser sends to no server | |
+| Page | A static web page that uses the browser's own WebRTC, with no account | Where it is served from; whether "no flutter. native only" allows a web page, which uses the browser's own toolkit and wraps none |
+| Signalling | Through a Nostr relay under keys made for the room, every event encrypted with the link's secret, carrying what the voice room's offer and answer carry | The event kinds and the encryption; a TypeScript library for Marmot was not looked for and is not needed for this plan |
+| End | The room ends when its maker closes it or after a set time. Kannu cannot see when a match ends | Which of the two, and the time |
+| Guests | Whoever holds the link joins while the room lives, so its maker can mute and remove a guest | How removing holds against a guest who still has the secret |
+| Talking | A guest talks on an open microphone or voice activation: a browser tab gets no key presses while the game has the keyboard | Not tested in a browser |
+
+Open: when this is built in the [order of work](#order-of-work).
 
 ## Order of work
 
