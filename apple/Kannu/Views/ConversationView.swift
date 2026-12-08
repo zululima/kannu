@@ -32,7 +32,12 @@ struct ConversationView: View {
         }
         .safeAreaInset(edge: .top) {
             if model.conversation?.isInvitation == false {
-                VoiceRoomBar(voice: voice, groupID: model.groupID)
+                VStack(spacing: 0) {
+                    VoiceRoomBar(voice: voice, groupID: model.groupID)
+                    if voice.joinedGroupID == model.groupID, let peer = voice.shownScreen {
+                        SharedScreen(voice: voice, peer: peer)
+                    }
+                }
             }
         }
         .safeAreaInset(edge: .bottom) { composer }

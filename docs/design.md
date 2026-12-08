@@ -190,8 +190,9 @@ arrive while the app runs. It is a hint: a device that dropped out without a lea
 A join costs one event, then an offer and an answer for each device already in the room. A leave
 costs one.
 
-Each link carries one audio stream each way. Mute stops the sound, not the link: the device
-sends silence and keeps its microphone open.
+Each link carries one audio stream each way, and since 2026-12-08 a video section for a screen,
+see [Screen sharing](#screen-sharing). Mute stops the sound, not the link: the device sends
+silence and keeps its microphone open.
 
 ### What is authenticated
 
@@ -320,8 +321,9 @@ which network each device was on in the test of 2026-12-07, and which addresses 
 
 ## Screen sharing
 
-Designed on 2026-12-08 and not built yet. Every rule and row in this section: Claude, 2026-12-08.
-Android, Windows and Linux implement the same rules.
+Built for Mac and iPhone on 2026-12-08: the Mac shares, both show a shared screen. Not tried
+between two devices yet. Every rule and row in this section: Claude, 2026-12-08. Android,
+Windows and Linux implement the same rules.
 
 A device in a voice room can show its screen to the other devices there. The pictures travel on
 the room's links, so they are encrypted and authenticated as the sound is. No event announces a
@@ -361,15 +363,42 @@ A device that shares encodes its screen once for every device it has a link to, 
 | Who shares | The Mac. The iPhone watches only | Round one. Sharing an iPhone's screen is not built |
 | What is shared | What the person picks in the system's own picker, `SCContentSharingPicker`: a display, an app or a window | Kannu never lists other apps' windows itself, and macOS shows in the menu bar that the screen is shared. Not checked: whether macOS also asks for the Screen Recording permission |
 | Capture | ScreenCaptureKit, at most 30 pictures a second, the longer side at most 1920 pixels, the pointer shown | Claude's judgement, not measured |
-| Still screen | ScreenCaptureKit sends no picture while nothing on the screen changes, so the app sends the last one again every second | The rule above |
-| Codec | H.264 offered first, VP8 second | Both devices encode and decode H.264 in hardware. VP8 is for a platform whose WebRTC has no H.264 |
+| Still screen | ScreenCaptureKit sends no picture while nothing on the screen changes, so the app sends the last one again: every 100 milliseconds for 3 seconds after the newest picture, then every second | The rule above, and the first test below |
+| Sending | At most 30 pictures a second, and every link, with a screen on it or not, starts from an assumed 1.5 Mbit/s where WebRTC's own start is 300 kbit/s | The first test below |
+| Codec | H.264 offered first, VP8 second, each with the entries that resend and protect its packets. VP9, AV1 and H.265 are left out | Both devices encode and decode H.264 in hardware. VP8 is for a platform whose WebRTC has no H.264. Fewer codecs keep the session description small |
+| What the picker allows | One display, one app or one window. Changing the content from the menu bar while sharing is switched off | The running capture is not moved to new content |
 | Drawing | The call engine hands the decoded pictures on as pixel buffers, and a view of the app draws them with `AVSampleBufferDisplayLayer` | WebRTC stays in the one file that imports it |
 | Which screen | The first sharing device in the room's list | Choosing between two shares is not built |
 | iPhone | The app also turns to landscape, a tap on the screen fills the display with it, and the phone stays awake while it shows a screen | A Mac's screen is wide, and a watcher does not touch the phone |
 | Tests | A source of generated pictures stands in for the screen | A test never captures the screen and never brings up the picker |
 
 Not built: sharing from the iPhone, the sound of what is shared, choosing between two shares,
-zooming into a screen, and a choice of sharpness against smoothness.
+zooming into a screen, and a choice of sharpness against smoothness. A link that is replaced
+while its screen is shown may stay black until the list of sharing devices changes.
+
+### What the tests showed
+
+On 2026-12-08, on the Mac, between two engines in one process that offered loopback addresses
+only. Generated pictures stood in for the screen.
+
+- With WebRTC's defaults and one still picture resent every second, 1 of 9 pictures arrived at
+  the other engine, so its screen would have gone off after 3 seconds. With the three changes
+  the table gives under Still screen and Sending, one picture of 1920 by 1080 pixels kept the
+  other engine's screen on for 9 seconds. Why the others were dropped is not checked.
+- A share started and stopped on a linked pair with no new offer or answer, and pictures of
+  640 by 360 pixels arrived at that size. A link offered or answered while its device shared
+  carried the pictures too.
+- An offer with the video section is 3528 bytes and an answer 3366, where they were 1339 and
+  1302 with sound alone. Over `relay.primal.net` the relay test passed with them, as events of
+  3907 and 3739 bytes.
+- A source that ended by itself ended the share, and an offer with no video section left its
+  link without a screen.
+
+Not tested: everything on a real screen, which is the system's picker, any permission macOS asks
+for, the capture in the Mac's sandbox and a share stopped from the menu bar. Nor the drawing of
+a screen in the app, the share button, the tap that fills the iPhone's display, landscape, the
+iPhone staying awake, VP8, and an iPhone XR decoding a Mac's screen. The tests were not run on
+the iPhone simulator.
 
 ## Order of work
 
@@ -452,7 +481,8 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
 - Which relay serves network pairs that cannot connect directly, such as a phone on mobile data
   [4], and how a group names it. Not checked: whether Akira's iPhone on mobile data reaches the
   Mac directly.
-- Not checked: screen capture on the Mac feeding a WebRTC video track.
+- Not checked on a device: screen capture on the Mac feeding a WebRTC video track. The code is
+  written, see [Screen sharing](#screen-sharing).
 
 ## Background
 

@@ -11,6 +11,8 @@ extension KannuError {
         case .notReady: "Kannu is still catching up. Try again in a moment."
         case .microphoneDenied:
             "Kannu may not use the microphone. Allow it in the system's privacy settings, then join again."
+        case .screenRecordingDenied:
+            "Kannu may not record the screen. Allow it in the system's privacy settings, then share again."
         case .other(let details): "Something went wrong: \(details)"
         }
     }

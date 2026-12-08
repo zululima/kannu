@@ -286,6 +286,121 @@ import Testing
         #expect(room.model.error == .other("offline"))
     }
 
+    @Test func aDeviceSharesItsScreenUntilItStopsOrLeaves() async throws {
+        let room = try await Room(joined: true)
+        #expect(room.model.canShareScreen)
+        await room.model.startScreenShare()
+        #expect(room.model.isSharingScreen)
+        #expect(await room.engine.isSharingScreen)
+
+        await room.model.stopScreenShare()
+        #expect(room.model.isSharingScreen == false)
+        #expect(await room.engine.shareStops == 1)
+        await room.model.stopScreenShare()
+        #expect(await room.engine.shareStops == 1)
+
+        // Leaving ends the share with the call.
+        await room.model.startScreenShare()
+        #expect(room.model.isSharingScreen)
+        await room.model.leave()
+        #expect(room.model.isSharingScreen == false)
+        #expect(await room.engine.isSharingScreen == false)
+    }
+
+    @Test func nothingIsSharedOutsideARoomOrFromADeviceThatCannot() async throws {
+        let outside = try await Room(joined: false)
+        await outside.model.startScreenShare()
+        #expect(outside.model.isSharingScreen == false)
+        #expect(await outside.engine.shareStarts == 0)
+
+        let phone = try await Room(joined: true, canShareScreen: false)
+        #expect(phone.model.canShareScreen == false)
+        await phone.model.startScreenShare()
+        #expect(phone.model.isSharingScreen == false)
+        #expect(await phone.engine.shareStarts == 0)
+    }
+
+    @Test func pickingNothingSharesNothingAndARefusalIsShown() async throws {
+        let room = try await Room(joined: true)
+        await room.engine.set(picks: false)
+        await room.model.startScreenShare()
+        #expect(room.model.isSharingScreen == false)
+        #expect(room.model.error == nil)
+
+        await room.engine.set(shareFailure: .screenRecordingDenied)
+        await room.model.startScreenShare()
+        #expect(room.model.isSharingScreen == false)
+        #expect(room.model.error == .screenRecordingDenied)
+    }
+
+    @Test func aShareThatEndsByItselfIsOver() async throws {
+        let room = try await Room(joined: true)
+        await room.model.startScreenShare()
+        await room.engine.emit(.shareEnded)
+        #expect(await eventually { room.model.isSharingScreen == false })
+        #expect(await room.engine.shareStops == 0)
+
+        await room.model.startScreenShare()
+        #expect(room.model.isSharingScreen)
+    }
+
+    @Test func theFirstSharingDeviceInTheListIsShown() async throws {
+        let room = try await Room(joined: true)
+        await room.receive(.join, from: Self.bob)
+        await room.receive(.join, from: Self.carol)
+        let toBob = try #require(await room.engineLink(to: Self.bob))
+        let toCarol = try #require(await room.engineLink(to: Self.carol))
+        #expect(room.model.participants.map(\.isSharingScreen) == [false, false])
+        #expect(room.model.shownScreen == nil)
+
+        await room.engine.emit(.screen(link: toCarol, isOn: true))
+        #expect(await eventually { room.model.shownScreen == Self.carol })
+        #expect(room.model.participants.map(\.isSharingScreen) == [false, true])
+
+        await room.engine.emit(.screen(link: toBob, isOn: true))
+        #expect(await eventually { room.model.shownScreen == Self.bob })
+        #expect(room.model.participants.map(\.isSharingScreen) == [true, true])
+
+        await room.engine.emit(.screen(link: toBob, isOn: false))
+        #expect(await eventually { room.model.shownScreen == Self.carol })
+
+        // A screen of a link the room does not have changes nothing.
+        await room.engine.emit(.screen(link: "no such link", isOn: true))
+        await room.settle()
+        #expect(room.model.participants.map(\.isSharingScreen) == [false, true])
+
+        await room.receive(.leave, from: Self.carol)
+        #expect(await eventually { room.model.shownScreen == nil })
+        #expect(room.model.participants.map(\.id) == [Self.bob])
+    }
+
+    @Test func aLinkThatFailsShowsNoScreen() async throws {
+        let room = try await Room(joined: true, connectTimeout: .milliseconds(30))
+        await room.receive(.join, from: Self.bob)
+        let toBob = try #require(await room.engineLink(to: Self.bob))
+        await room.engine.emit(.screen(link: toBob, isOn: true))
+        #expect(await eventually { room.model.shownScreen == Self.bob })
+        #expect(await eventually { room.model.participants.map(\.link) == [.failed] })
+        #expect(room.model.shownScreen == nil)
+        #expect(room.model.participants.map(\.isSharingScreen) == [false])
+    }
+
+    @Test func aViewGetsThePicturesOfADevicesScreen() async throws {
+        let room = try await Room(joined: true)
+        await room.receive(.join, from: Self.bob)
+        let toBob = try #require(await room.engineLink(to: Self.bob))
+
+        var pictures = await room.model.screenFrames(of: Self.bob).makeAsyncIterator()
+        await room.engine.emit(.generated(step: 0, width: 32, height: 16), on: toBob)
+        let picture = await pictures.next()
+        #expect(picture?.width == 32)
+        #expect(picture?.height == 16)
+
+        // A device this one has no link to has no pictures.
+        var none = await room.model.screenFrames(of: Self.carol).makeAsyncIterator()
+        #expect(await none.next() == nil)
+    }
+
     @Test func signalsSurviveTheirWireFormat() throws {
         let signals: [CallSignal] = [
             .join, .leave, .offer(to: Self.bob, link: "00000000000000f1", sdp: "v=0\r\na=x\r\n"),
@@ -321,13 +436,16 @@ private struct Unexpected: Error {}
 @MainActor
 private struct Room {
     let service = FakeChatService()
-    let engine = FakeCallEngine()
+    let engine: FakeCallEngine
     let model: VoiceRoomModel
     let me: CallPeer
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     private let observing: Task<Void, Never>
 
-    init(account: String = "alice", joined: Bool, connectTimeout: Duration = .seconds(30)) async throws {
+    init(
+        account: String = "alice", joined: Bool, connectTimeout: Duration = .seconds(30), canShareScreen: Bool = true
+    ) async throws {
+        engine = FakeCallEngine(canShareScreen: canShareScreen)
         let now = self.now
         let ids = IDs(first: account == "alice" ? 0xa0 : 0xc5)
         me = CallPeer(accountID: account, sessionID: String(format: "%016x", account == "alice" ? 0xa0 : 0xc5))
@@ -343,7 +461,8 @@ private struct Room {
         guard await eventually({
             let events = await service.openEventFeeds
             let links = await engine.openFeeds
-            return events == 1 && links == 1
+            let screens = await engine.openScreenFeeds
+            return events == 1 && links == 1 && screens == 1
         }) else { throw Unexpected() }
         if joined {
             await model.join(groupID: VoiceRoomTests.group)
@@ -366,6 +485,24 @@ private struct Room {
             let event = await service.sentEvents.first(where: { $0.kind == kind })
         else { return nil }
         return CallSignal.parse(kind: event.kind, content: event.content)
+    }
+
+    /// The engine's name for the link this device offered to another, once it has.
+    func engineLink(to peer: CallPeer) async -> String? {
+        let service = self.service
+        let prefix = "offer:"
+        let find: @Sendable () async -> String? = {
+            for event in await service.sentEvents {
+                if case .offer(let to, _, let sdp)? = CallSignal.parse(kind: event.kind, content: event.content)?.signal,
+                    to == peer, sdp.hasPrefix(prefix)
+                {
+                    return String(sdp.dropFirst(prefix.count))
+                }
+            }
+            return nil
+        }
+        guard await eventually({ await find() != nil }) else { return nil }
+        return await find()
     }
 
     /// Lets everything already delivered be handled, before a test claims nothing happened.

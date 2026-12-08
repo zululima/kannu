@@ -85,6 +85,9 @@
     "Close" : {
 
     },
+    "Close full screen" : {
+
+    },
     "Connected" : {
 
     },
@@ -170,6 +173,9 @@
 
     },
     "Kannu is still catching up. Try again in a moment." : {
+
+    },
+    "Kannu may not record the screen. Allow it in the system's privacy settings, then share again." : {
 
     },
     "Kannu may not use the microphone. Allow it in the system's privacy settings, then join again." : {
@@ -277,6 +283,15 @@
     "Sent" : {
 
     },
+    "Share screen" : {
+
+    },
+    "Sharing a screen" : {
+
+    },
+    "Show full screen" : {
+
+    },
     "Sign in" : {
 
     },
@@ -287,6 +302,9 @@
 
     },
     "Something went wrong: %@" : {
+
+    },
+    "Stop sharing" : {
 
     },
     "That is not a public key. Paste an npub." : {

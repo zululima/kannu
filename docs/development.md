@@ -44,3 +44,6 @@ microphone, and on the iPhone also whether it may reach devices on the local net
 both, once per device: without the microphone Kannu does not join, and without the local
 network two devices on the same Wi-Fi cannot link. Not checked: whether the Mac asks for the
 local network too.
+
+To share a screen, a person picks a display, an app or a window in the system's own picker on the
+Mac. Not checked: whether macOS also asks for the Screen Recording permission the first time.

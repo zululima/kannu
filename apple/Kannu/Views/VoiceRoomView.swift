@@ -52,7 +52,8 @@ struct VoiceRoomBar: View {
     }
 }
 
-/// Mute and leave, wherever the room the device is in is shown.
+/// Mute, share the screen where the device can, and leave, wherever the room the device is in
+/// is shown.
 struct VoiceRoomControls: View {
     let voice: VoiceRoomModel
 
@@ -63,6 +64,23 @@ struct VoiceRoomControls: View {
             }
             .labelStyle(.iconOnly)
             .tint(voice.isMuted ? .red : nil)
+            if voice.canShareScreen {
+                Button(
+                    voice.isSharingScreen ? "Stop sharing" : "Share screen",
+                    systemImage: "rectangle.inset.filled.and.person.filled"
+                ) {
+                    Task {
+                        if voice.isSharingScreen {
+                            await voice.stopScreenShare()
+                        } else {
+                            await voice.startScreenShare()
+                        }
+                    }
+                }
+                .labelStyle(.iconOnly)
+                .tint(voice.isSharingScreen ? .green : nil)
+                .help(voice.isSharingScreen ? "Stop sharing" : "Share screen")
+            }
             Button("Leave", role: .destructive) {
                 Task { await voice.leave() }
             }
@@ -78,6 +96,12 @@ private struct ParticipantRow: View {
         HStack {
             Text(verbatim: participant.displayName)
             Spacer()
+            if participant.isSharingScreen {
+                Label("Sharing a screen", systemImage: "rectangle.inset.filled.and.person.filled")
+                    .labelStyle(.iconOnly)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             if let link = participant.link {
                 Label(link.text, systemImage: link.symbol)
                     .font(.footnote)

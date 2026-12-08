@@ -40,7 +40,7 @@ targets:
         SWIFT_EMIT_LOC_STRINGS: YES
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.social-networking
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Kannu uses the microphone while you are in a voice room, so the others there hear you.
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: Kannu connects a call straight to the devices of the others in the voice room, also when they are on your own network.

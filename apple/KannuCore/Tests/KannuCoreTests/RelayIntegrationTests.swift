@@ -146,7 +146,7 @@ struct RelayIntegrationTests {
         #expect(Set(members.map(\.id)) == [aliceAccount.id, bobAccount.id])
         let ownEvents = Collected(await alice.groupEvents())
 
-        let options = WebRTCCallEngine.Options(stunServers: [], audio: .silent, loopbackOnly: true)
+        let options = WebRTCCallEngine.Options(stunServers: [], audio: .silent, loopbackOnly: true, screen: nil)
         let aliceEngine = WebRTCCallEngine(options: options)
         let bobEngine = WebRTCCallEngine(options: options)
         let (aliceRoom, bobRoom) = await MainActor.run {

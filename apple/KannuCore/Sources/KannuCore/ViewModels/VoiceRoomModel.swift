@@ -14,6 +14,8 @@ public final class VoiceRoomModel {
         public var isOwnAccount: Bool
         /// Nil for a device seen in a room this device is not in.
         public var link: CallLinkState?
+        /// Whether pictures of the device's screen arrive.
+        public var isSharingScreen = false
     }
 
     public struct Timing: Sendable {
@@ -33,8 +35,12 @@ public final class VoiceRoomModel {
     public private(set) var joinedGroupID: String?
     public private(set) var isJoining = false
     public private(set) var isMuted = false
+    /// Whether this device shows its screen to the room.
+    public private(set) var isSharingScreen = false
     /// The other devices in the joined room.
     public private(set) var participants: [Participant] = []
+    /// The device whose screen is shown: the first in `participants` that shares one.
+    public private(set) var shownScreen: CallPeer?
     /// By group, the devices seen joining a room this device is not in. Only a hint: a device
     /// that dropped out without leaving stays listed.
     public private(set) var seen: [String: [Participant]] = [:]
@@ -51,6 +57,7 @@ public final class VoiceRoomModel {
         var phase: Phase
         var state = CallLinkState.connecting
         var hasConnected = false
+        var screenIsOn = false
     }
 
     @ObservationIgnored private let service: any ChatService
@@ -65,6 +72,7 @@ public final class VoiceRoomModel {
     /// Devices that said they left. A join of theirs that arrives late is not acted on.
     @ObservationIgnored private var gone: Set<CallPeer> = []
     @ObservationIgnored private var members: [String: [String: GroupMember]] = [:]
+    @ObservationIgnored private var isStartingScreenShare = false
 
     public init(
         account: Account, service: any ChatService, engine: any CallEngine = WebRTCCallEngine(),
@@ -88,6 +96,9 @@ public final class VoiceRoomModel {
             }
             group.addTask {
                 for await update in await self.engine.updates() { await self.apply(update) }
+            }
+            group.addTask {
+                for await update in await self.engine.screenUpdates() { await self.apply(update) }
             }
         }
         await leave()
@@ -134,6 +145,34 @@ public final class VoiceRoomModel {
         guard joinedGroupID != nil else { return }
         isMuted = muted
         await engine.setMuted(muted)
+    }
+
+    public var canShareScreen: Bool { engine.canShareScreen }
+
+    public func startScreenShare() async {
+        guard joinedGroupID != nil, canShareScreen, !isSharingScreen, !isStartingScreenShare else { return }
+        isStartingScreenShare = true
+        defer { isStartingScreenShare = false }
+        do {
+            // The engine answers false too when the room was left while the person picked.
+            isSharingScreen = try await engine.startScreenShare()
+            CallLog.note("sharing the screen: \(isSharingScreen)")
+        } catch {
+            CallLog.note("sharing the screen failed: \(error)")
+            self.error = SessionModel.kannuError(error)
+        }
+    }
+
+    public func stopScreenShare() async {
+        guard isSharingScreen else { return }
+        isSharingScreen = false
+        await engine.stopScreenShare()
+    }
+
+    /// The pictures of a device's screen, for a view to draw. Ends when the link to it closes.
+    public func screenFrames(of peer: CallPeer) async -> AsyncStream<ScreenFrame> {
+        guard let link = links[peer] else { return AsyncStream { $0.finish() } }
+        return await engine.screenFrames(link: link.engineID)
     }
 
     // MARK: Events from the group
@@ -268,9 +307,23 @@ public final class VoiceRoomModel {
         publish()
     }
 
+    private func apply(_ update: CallScreenUpdate) {
+        switch update {
+        case .screen(let link, let isOn):
+            guard let peer = links.first(where: { $0.value.engineID == link })?.key else { return }
+            links[peer]?.screenIsOn = isOn
+            CallLog.note("screen of \(peer.accountID.prefix(8)) is \(isOn ? "on" : "off")")
+            publish()
+        case .shareEnded:
+            isSharingScreen = false
+            CallLog.note("the share ended by itself")
+        }
+    }
+
     private func fail(_ link: Link) {
         guard let peer = links.first(where: { $0.value.engineID == link.engineID })?.key else { return }
         links[peer]?.state = .failed
+        links[peer]?.screenIsOn = false
         CallLog.note("link to \(peer.accountID.prefix(8)) failed")
         publish()
         Task { await engine.close(link: link.engineID) }
@@ -286,6 +339,7 @@ public final class VoiceRoomModel {
         session = nil
         links = [:]
         isMuted = false
+        isSharingScreen = false
     }
 
     // MARK: Members
@@ -320,11 +374,11 @@ public final class VoiceRoomModel {
     // MARK: Helpers
 
     private func send(_ signal: CallSignal, session: String, toGroup groupID: String) async throws {
+        let content = signal.content(session: session)
         do {
             try await service.sendGroupEvent(
-                kind: signal.kind, content: signal.content(session: session), tags: [], toGroup: groupID,
-                account: account)
-            CallLog.note("sent \(signal.kind) as \(session)")
+                kind: signal.kind, content: content, tags: [], toGroup: groupID, account: account)
+            CallLog.note("sent \(signal.kind) as \(session), \(content.utf8.count) bytes")
         } catch {
             CallLog.note("sending \(signal.kind) failed: \(error)")
             throw error
@@ -332,8 +386,12 @@ public final class VoiceRoomModel {
     }
 
     private func publish() {
-        participants = links.map { participant($0.key, inGroup: joinedGroupID, link: $0.value.state) }
-            .sorted(by: Self.inOrder)
+        participants = links.map { peer, link in
+            var participant = participant(peer, inGroup: joinedGroupID, link: link.state)
+            participant.isSharingScreen = link.screenIsOn
+            return participant
+        }.sorted(by: Self.inOrder)
+        shownScreen = participants.first(where: \.isSharingScreen)?.id
         var seen: [String: [Participant]] = [:]
         for (groupID, peers) in hints where !peers.isEmpty {
             seen[groupID] = peers.map { participant($0, inGroup: groupID, link: nil) }.sorted(by: Self.inOrder)
