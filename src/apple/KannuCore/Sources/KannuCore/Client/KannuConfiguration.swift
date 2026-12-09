@@ -12,6 +12,10 @@ public struct KannuConfiguration: Sendable, Equatable {
     /// The keychain service account keys are stored under. Changing it strands the keys of an
     /// existing install.
     public var keychainService: String
+    /// MarmotKit refuses a relay on the device itself, and any relay without TLS. This lets
+    /// `ws://127.0.0.1` and `ws://localhost` through, for a test relay on the same machine. A
+    /// relay at any other address still needs `wss://` and a name, never a private address.
+    public var allowsLoopbackRelays: Bool
 
     /// Most public relays do not carry an invitation from one account to another. Add one here
     /// only after the relay test passed on it alone; src/docs/design.md lists the ones tried.
@@ -33,13 +37,15 @@ public struct KannuConfiguration: Sendable, Equatable {
         relays: [String] = KannuConfiguration.defaultRelays,
         inboxRelays: [String] = KannuConfiguration.defaultRelays,
         discoveryRelays: [String] = KannuConfiguration.defaultDiscoveryRelays,
-        keychainService: String = KannuConfiguration.keychainService
+        keychainService: String = KannuConfiguration.keychainService,
+        allowsLoopbackRelays: Bool = false
     ) {
         self.rootPath = rootPath
         self.relays = relays
         self.inboxRelays = inboxRelays
         self.discoveryRelays = discoveryRelays
         self.keychainService = keychainService
+        self.allowsLoopbackRelays = allowsLoopbackRelays
     }
 
     /// Creates the storage root under Application Support and keeps it out of backups: the

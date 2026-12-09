@@ -155,6 +155,30 @@ KANNU_RELAY_TESTS=1 KANNU_TEST_RELAYS=wss://relay.primal.net \
   --filter RelayIntegrationTests/twoAccountsChatInAGroup
 ```
 
+The same tests run against a relay on the Mac itself, which no public relay's slow day stops:
+nostr-rs-relay in a Docker container, reachable only from the Mac. Create it once:
+
+```bash
+docker run -d --name kannu-test-relay -p 127.0.0.1:7777:8080 \
+  scsibug/nostr-rs-relay
+```
+
+Start it and run the tests. MarmotKit takes `ws://` only at 127.0.0.1 or localhost, where the
+tests set `KannuConfiguration.allowsLoopbackRelays`; `src/docs/design.md` has the rule:
+
+```bash
+docker start kannu-test-relay && sleep 4 && \
+  KANNU_RELAY_TESTS=1 KANNU_TEST_RELAYS=ws://127.0.0.1:7777 \
+  swift test --package-path src/apple/KannuCore \
+  --filter RelayIntegrationTests
+```
+
+Stop it afterwards:
+
+```bash
+docker stop kannu-test-relay
+```
+
 - Always pass `-derivedDataPath src/apple/build`, so the paths below stay valid.
 - A debug build logs what its voice room sent, received and dropped, what MarmotKit answered
   each send, and each group's joins, epoch changes and faults, through `CallLog`. On the Mac

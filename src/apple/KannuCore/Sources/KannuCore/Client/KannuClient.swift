@@ -18,6 +18,7 @@ public actor KannuClient: ChatService {
         // Kannu draws no avatars or attachments yet, so MarmotKit fetches none: each fetch
         // would show the device's address to a server a group member chose.
         let options = MarmotOptions(
+            relayPolicy: configuration.allowsLoopbackRelays ? .allowLoopback : nil,
             secretStore: secretStore, attachmentAcquisitionMode: .hostManaged,
             disablePublicAvatarAcquisition: true, deployment: deployment)
         do {

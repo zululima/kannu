@@ -110,6 +110,28 @@ kinds Marmot needs, the KeyPackage (30443), the wrapped invitation (1059) or the
 White Noise's relays are run by the Internet Privacy Foundation, and their information document
 calls them "not a general-purpose Nostr relay", so Kannu does not use them unasked.
 
+### A test relay on the Mac
+
+Akira, 2026-12-09: "Test relay on Mac", when asked what to do about `relay.primal.net`, which
+still timed out a publish at 21:26 on 2026-12-08, and "Yes, start it" to the program. It is
+nostr-rs-relay 0.10.0 [23] in a Docker container named `kannu-test-relay`, reachable only from
+the Mac itself at `ws://127.0.0.1:7777`, with its data inside the container. On 2026-12-09 both
+relay tests passed on it: two accounts chatted in a group and linked in its voice room in 14
+seconds, and a key signed in a second time.
+
+What MarmotKit takes as a relay, from MDK's source [24]:
+
+- Every relay needs TLS. `ws://` passes only for the device itself, 127.0.0.1 or localhost, and
+  only when the runtime is opened with the relay policy `allowLoopback`, which
+  `KannuConfiguration.allowsLoopbackRelays` asks for. The relay tests turn it on when every relay
+  they are given is on the device itself; the apps never do.
+- An address that is a private number, such as 192.168.0.101, is refused under `wss://` too.
+- A name under `wss://` passes, whatever it resolves to.
+
+So this relay serves tests whose accounts all run on the Mac. An iPhone reaches a relay on the
+Mac only by a name with a certificate. Not checked: an iPhone simulator on the Mac, which shares
+the Mac's own address.
+
 ## The voice room
 
 Built for Mac and iPhone as the second slice. Every rule and row in this section: Claude,
@@ -709,3 +731,5 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
 20. https://github.com/livekit/rust-sdks/blob/webrtc-a6e4448/webrtc-sys/libwebrtc/build_linux.sh
 21. https://github.com/marmot-protocol/mdk/blob/marmotc-v0.21.0/crates/marmot-account/Cargo.toml
 22. https://github.com/marmot-protocol/mdk/blob/marmotc-v0.21.0/crates/marmot-app/src/sqlcipher.rs
+23. https://github.com/scsibug/nostr-rs-relay
+24. https://github.com/marmot-protocol/mdk/blob/marmotkit-v0.21.0/crates/transport-nostr/src/safety.rs

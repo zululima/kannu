@@ -208,7 +208,9 @@ struct RelayIntegrationTests {
         let origin = roots.configuration("origin")
         let first = try Marmot.newWithConfiguration(
             rootPath: origin.rootPath, relayUrls: origin.relays,
-            options: MarmotOptions(secretStore: MemorySecretStore(), deployment: marmotDeploymentNeutral()))
+            options: MarmotOptions(
+                relayPolicy: origin.allowsLoopbackRelays ? .allowLoopback : nil,
+                secretStore: MemorySecretStore(), deployment: marmotDeploymentNeutral()))
         try await first.start()
         let made = try await first.createIdentity(
             defaultRelays: origin.relays, bootstrapRelays: origin.relays, inboxRelays: origin.inboxRelays)
@@ -286,7 +288,10 @@ private struct TestRoots {
     func configuration(_ name: String) -> KannuConfiguration {
         KannuConfiguration(
             rootPath: root.appendingPathComponent(name, isDirectory: true).path, relays: Self.relays,
-            inboxRelays: Self.relays, discoveryRelays: Self.relays)
+            inboxRelays: Self.relays, discoveryRelays: Self.relays,
+            allowsLoopbackRelays: Self.relays.allSatisfy { relay in
+                ["127.0.0.1", "localhost"].contains(URL(string: relay)?.host ?? "")
+            })
     }
 
     func remove() {
