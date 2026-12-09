@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -12,6 +13,7 @@
 
 #include "kannu/kannu_client.h"
 #include "memory_secret_store.h"
+#include "nsec.h"
 #include "temporary_folder.h"
 
 // Talks to the public relays in Configuration::defaultRelays(), so it runs only when
@@ -120,6 +122,23 @@ const std::string* textOf(const MessageContent& content) {
     return std::get_if<std::string>(&content);
 }
 
+void published(const StageLog& log, KannuClient& client, const Account& account,
+               const std::string& name) {
+    static constexpr const char* names[] = {"initializing", "localReady", "publishing",
+                                            "networkReady", "recoveryRequired"};
+    AccountSetupState last = AccountSetupState::initializing;
+    try {
+        waitUntil(name + "'s account is published", [&] {
+            const AccountSetupState state = client.setupState(account);
+            if (state != last) log.stage(name + "'s account is " + names[int(state)]);
+            last = state;
+            return state == AccountSetupState::networkReady;
+        });
+    } catch (const TimedOut&) {
+        throw TimedOut(name + "'s account is published; it stayed " + names[int(last)]);
+    }
+}
+
 bool reads(const std::optional<Conversation>& view, const std::string& text,
            const std::string& sender) {
     if (!view) return false;
@@ -146,23 +165,8 @@ TEST(RelayIntegration, twoAccountsChatInAGroup) {
     const Account bobAccount = bob.createAccount();
     log.stage("both accounts created on this device");
 
-    auto published = [&](KannuClient& client, const Account& account, const std::string& name) {
-        static constexpr const char* names[] = {"initializing", "localReady", "publishing",
-                                                "networkReady", "recoveryRequired"};
-        AccountSetupState last = AccountSetupState::initializing;
-        try {
-            waitUntil(name + "'s account is published", [&] {
-                const AccountSetupState state = client.setupState(account);
-                if (state != last) log.stage(name + "'s account is " + names[int(state)]);
-                last = state;
-                return state == AccountSetupState::networkReady;
-            });
-        } catch (const TimedOut&) {
-            throw TimedOut(name + "'s account is published; it stayed " + names[int(last)]);
-        }
-    };
-    published(alice, aliceAccount, "Alice");
-    published(bob, bobAccount, "Bob");
+    published(log, alice, aliceAccount, "Alice");
+    published(log, bob, bobAccount, "Bob");
     log.stage("both accounts published their relay lists and KeyPackage");
 
     Latest<std::vector<Chat>> bobChats;
@@ -283,6 +287,114 @@ TEST(RelayIntegration, twoAccountsChatInAGroup) {
     bobEventFeed.reset();
     alice.close();
     bob.close();
+}
+
+std::string describe(const SignInProgress::Step& step, const SignInProgress& progress) {
+    static constexpr const char* kinds[] = {"profile", "follows", "relays", "inboxRelays",
+                                            "deviceNotice", "keyPackage"};
+    static constexpr const char* statuses[] = {"pending", "checking", "passed",
+                                               "needsInput", "failed", "skipped"};
+    static constexpr const char* actions[] = {"retry", "continueWithout", "useRecommendedRelays",
+                                              "continueAnyway"};
+    static constexpr const char* problems[] = {"missing", "unreachable", "refused", "invalid",
+                                               "other"};
+    static constexpr const char* devices[] = {"noneFound", "possible", "unknown"};
+    std::string text = std::string("stopped at ") + kinds[int(step.kind)] + " (" +
+                       statuses[int(step.status)] + "), offered";
+    for (auto action : step.actions) text += std::string(" ") + actions[int(action)];
+    text += ", problems";
+    for (auto problem : step.problems) text += std::string(" ") + problems[int(problem)];
+    text += ", other devices ";
+    text += progress.otherDevices ? devices[int(*progress.otherDevices)] : "none";
+    return text;
+}
+
+TEST(RelayIntegration, anExistingKeySignsInAndACancelledSignInLeavesNothing) {
+    const char* enabled = std::getenv("KANNU_RELAY_TESTS");
+    if (!enabled || std::string(enabled) != "1") GTEST_SKIP() << "set KANNU_RELAY_TESTS=1";
+
+    test::TemporaryFolder folder;
+    StageLog log;
+
+    // The "other device" makes the key and publishes it; the test reads the key from the
+    // in-memory store that device was given.
+    std::string secretKey;
+    std::string madeId;
+    {
+        auto originStore = std::make_shared<test::MemorySecretStore>();
+        KannuClient origin(configuration(folder, "origin"), originStore);
+        origin.setLog([&](const std::string& line) { log.stage("origin's Marmot: " + line); });
+        origin.start();
+        const Account made = origin.createAccount();
+        madeId = made.id;
+        published(log, origin, made, "the origin");
+        const auto hex = originStore->secretKeyHex(made.id);
+        ASSERT_TRUE(hex);
+        secretKey = test::nsec(*hex);
+        origin.close();
+    }
+    log.stage("a throwaway key exists on the relays");
+
+    {
+        auto cancelledStore = std::make_shared<test::MemorySecretStore>();
+        KannuClient cancelled(configuration(folder, "cancelled"), cancelledStore);
+        cancelled.start();
+        const SignInProgress begun = cancelled.beginSignIn(secretKey);
+        EXPECT_EQ(begun.accountId, madeId);
+        cancelled.cancelSignIn(begun.accountId);
+        EXPECT_TRUE(cancelled.accounts().empty());
+        EXPECT_EQ(cancelledStore->count(), 0u);
+        cancelled.close();
+    }
+    log.stage("a cancelled sign-in left no account and no key");
+
+    KannuClient client(configuration(folder, "second"), std::make_shared<test::MemorySecretStore>());
+    client.setLog([&](const std::string& line) { log.stage("second device's Marmot: " + line); });
+    client.start();
+    SignInProgress progress = client.beginSignIn(secretKey);
+    std::vector<SignInCommand> answers;
+    for (int round = 0; round < 12 && !progress.isReady; ++round) {
+        progress = client.continueSignIn(progress.accountId);
+        if (progress.isReady) break;
+        const SignInProgress::Step* stopped = nullptr;
+        for (const auto& step : progress.steps)
+            if (step.status == SignInProgress::Status::needsInput ||
+                step.status == SignInProgress::Status::failed) {
+                stopped = &step;
+                break;
+            }
+        if (!stopped) continue;
+        log.stage(describe(*stopped, progress));
+        auto offers = [&](SignInProgress::Action action) {
+            return std::find(stopped->actions.begin(), stopped->actions.end(), action) !=
+                   stopped->actions.end();
+        };
+        SignInCommand answer;
+        if (offers(SignInProgress::Action::continueAnyway))
+            answer = {SignInCommand::Kind::acknowledgeDeviceNotice, stopped->kind};
+        else if (offers(SignInProgress::Action::continueWithout))
+            answer = {SignInCommand::Kind::continueWithout, stopped->kind};
+        else if (offers(SignInProgress::Action::retry))
+            answer = {SignInCommand::Kind::retry, stopped->kind};
+        else {
+            ADD_FAILURE() << "no action Kannu supports at this step";
+            break;
+        }
+        answers.push_back(answer);
+        progress = client.performSignIn(answer, progress);
+    }
+    EXPECT_TRUE(progress.isReady);
+    EXPECT_NE(std::find(answers.begin(), answers.end(),
+                        SignInCommand{SignInCommand::Kind::acknowledgeDeviceNotice,
+                                      SignInProgress::StepKind::deviceNotice}),
+              answers.end());
+    std::vector<std::string> ids;
+    for (const auto& account : client.accounts()) ids.push_back(account.id);
+    EXPECT_EQ(ids, std::vector<std::string>{madeId});
+    EXPECT_FALSE(client.pendingSignIn(madeId));
+    log.stage("the key signed in on a second root after " + std::to_string(answers.size()) +
+              " answers");
+    client.close();
 }
 
 }  // namespace

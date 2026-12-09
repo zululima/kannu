@@ -1,5 +1,7 @@
 #include "mapping.h"
 
+#include <algorithm>
+
 namespace kannu::mapping {
 
 std::string text(const char* value) {
@@ -66,6 +68,171 @@ MemberOutcome outcome(const MarmotMemberResolutionOutcome& outcome) {
         break;
     }
     return {text(outcome.account_id_hex), status};
+}
+
+SignInProgress signIn(const MarmotOnboardingSnapshot& snapshot) {
+    SignInProgress progress;
+    progress.accountId = text(snapshot.account_id_hex);
+    progress.revision = snapshot.revision;
+    progress.recoveryEpoch = optionalText(snapshot.recovery_epoch);
+    progress.isReady = snapshot.ready && !snapshot.cancellation_pending;
+    for (std::size_t i = 0; i < snapshot.steps_len; ++i)
+        progress.steps.push_back(step(snapshot.steps[i]));
+    if (const MarmotOnboardingRepairProposal* proposal = snapshot.proposal) {
+        SignInProgress::Proposal mapped{stepKind(proposal->step), {}, proposal->inconclusive};
+        auto add = [&](char** relays, std::size_t count) {
+            for (std::size_t i = 0; i < count; ++i) {
+                const std::string relay = text(relays[i]);
+                if (std::find(mapped.relays.begin(), mapped.relays.end(), relay) ==
+                    mapped.relays.end())
+                    mapped.relays.push_back(relay);
+            }
+        };
+        add(proposal->read_relays, proposal->read_relays_len);
+        add(proposal->write_relays, proposal->write_relays_len);
+        progress.proposal = std::move(mapped);
+    }
+    if (const MarmotOnboardingSingleDeviceNotice* notice = snapshot.single_device_notice) {
+        switch (notice->discovery) {
+        case MARMOT_ONBOARDING_DEVICE_DISCOVERY_NONE_FOUND:
+            progress.otherDevices = SignInProgress::OtherDevices::noneFound;
+            break;
+        case MARMOT_ONBOARDING_DEVICE_DISCOVERY_OTHER_INSTALLATION_POSSIBLE:
+            progress.otherDevices = SignInProgress::OtherDevices::possible;
+            break;
+        default:
+            progress.otherDevices = SignInProgress::OtherDevices::unknown;
+            break;
+        }
+    }
+    return progress;
+}
+
+SignInProgress::Step step(const MarmotOnboardingStepState& state) {
+    using Status = SignInProgress::Status;
+    using Action = SignInProgress::Action;
+    SignInProgress::Step result;
+    result.kind = stepKind(state.step);
+    switch (state.status) {
+    case MARMOT_ONBOARDING_STATUS_PENDING:
+        result.status = Status::pending;
+        break;
+    case MARMOT_ONBOARDING_STATUS_CHECKING:
+    case MARMOT_ONBOARDING_STATUS_WAITING_FOR_SIGNER:
+        result.status = Status::checking;
+        break;
+    case MARMOT_ONBOARDING_STATUS_PASSED:
+        result.status = Status::passed;
+        break;
+    case MARMOT_ONBOARDING_STATUS_NEEDS_INPUT:
+        result.status = Status::needsInput;
+        break;
+    case MARMOT_ONBOARDING_STATUS_RETRYABLE_FAILURE:
+        result.status = Status::failed;
+        break;
+    case MARMOT_ONBOARDING_STATUS_SKIPPED:
+        result.status = Status::skipped;
+        break;
+    }
+    for (std::size_t i = 0; i < state.actions_len; ++i) {
+        switch (state.actions[i]) {
+        case MARMOT_ONBOARDING_ACTION_RETRY:
+            result.actions.push_back(Action::retry);
+            break;
+        case MARMOT_ONBOARDING_ACTION_CONTINUE_WITHOUT:
+            result.actions.push_back(Action::continueWithout);
+            break;
+        case MARMOT_ONBOARDING_ACTION_USE_RECOMMENDED_RELAYS:
+            result.actions.push_back(Action::useRecommendedRelays);
+            break;
+        case MARMOT_ONBOARDING_ACTION_CONTINUE_ANYWAY:
+            result.actions.push_back(Action::continueAnyway);
+            break;
+        default:
+            break;
+        }
+    }
+    for (std::size_t i = 0; i < state.findings_len; ++i) {
+        const auto found = problem(state.findings[i].issue);
+        if (found && std::find(result.problems.begin(), result.problems.end(), *found) ==
+                         result.problems.end())
+            result.problems.push_back(*found);
+    }
+    return result;
+}
+
+SignInProgress::StepKind stepKind(MarmotOnboardingStep step) {
+    using Kind = SignInProgress::StepKind;
+    switch (step) {
+    case MARMOT_ONBOARDING_STEP_PROFILE:
+        return Kind::profile;
+    case MARMOT_ONBOARDING_STEP_FOLLOWS:
+        return Kind::follows;
+    case MARMOT_ONBOARDING_STEP_RELAYS:
+        return Kind::relays;
+    case MARMOT_ONBOARDING_STEP_INBOX_RELAYS:
+        return Kind::inboxRelays;
+    case MARMOT_ONBOARDING_STEP_SINGLE_DEVICE:
+        return Kind::deviceNotice;
+    case MARMOT_ONBOARDING_STEP_KEY_PACKAGE:
+        return Kind::keyPackage;
+    }
+    return Kind::profile;
+}
+
+MarmotOnboardingStep marmotStep(SignInProgress::StepKind kind) {
+    using Kind = SignInProgress::StepKind;
+    switch (kind) {
+    case Kind::profile:
+        return MARMOT_ONBOARDING_STEP_PROFILE;
+    case Kind::follows:
+        return MARMOT_ONBOARDING_STEP_FOLLOWS;
+    case Kind::relays:
+        return MARMOT_ONBOARDING_STEP_RELAYS;
+    case Kind::inboxRelays:
+        return MARMOT_ONBOARDING_STEP_INBOX_RELAYS;
+    case Kind::deviceNotice:
+        return MARMOT_ONBOARDING_STEP_SINGLE_DEVICE;
+    case Kind::keyPackage:
+        return MARMOT_ONBOARDING_STEP_KEY_PACKAGE;
+    }
+    return MARMOT_ONBOARDING_STEP_PROFILE;
+}
+
+std::optional<SignInProgress::Problem> problem(MarmotOnboardingIssue issue) {
+    using Problem = SignInProgress::Problem;
+    switch (issue) {
+    case MARMOT_ONBOARDING_ISSUE_INSPECTION_COMPLETED:
+    case MARMOT_ONBOARDING_ISSUE_OTHER_INSTALLATION_POSSIBLE:
+    case MARMOT_ONBOARDING_ISSUE_MULTI_DEVICE_UNSUPPORTED:
+        return std::nullopt;
+    case MARMOT_ONBOARDING_ISSUE_MISSING:
+        return Problem::missing;
+    case MARMOT_ONBOARDING_ISSUE_UNREACHABLE:
+    case MARMOT_ONBOARDING_ISSUE_TIMED_OUT:
+    case MARMOT_ONBOARDING_ISSUE_NO_USABLE_ROUTE:
+    case MARMOT_ONBOARDING_ISSUE_DISCOVERY_INCOMPLETE:
+    case MARMOT_ONBOARDING_ISSUE_INTERRUPTED:
+        return Problem::unreachable;
+    case MARMOT_ONBOARDING_ISSUE_AUTHENTICATION_REQUIRED:
+    case MARMOT_ONBOARDING_ISSUE_PAYMENT_REQUIRED:
+    case MARMOT_ONBOARDING_ISSUE_ACCESS_RESTRICTED:
+    case MARMOT_ONBOARDING_ISSUE_RATE_LIMITED:
+    case MARMOT_ONBOARDING_ISSUE_PUBLICATION_FAILED:
+        return Problem::refused;
+    case MARMOT_ONBOARDING_ISSUE_MALFORMED:
+    case MARMOT_ONBOARDING_ISSUE_FUTURE_DATED:
+    case MARMOT_ONBOARDING_ISSUE_INVALID_RELAY:
+    case MARMOT_ONBOARDING_ISSUE_RETIRED_RELAY:
+    case MARMOT_ONBOARDING_ISSUE_UNSAFE_RELAY:
+    case MARMOT_ONBOARDING_ISSUE_TOO_MANY_RELAYS:
+        return Problem::invalid;
+    case MARMOT_ONBOARDING_ISSUE_SIGNER_UNAVAILABLE:
+    case MARMOT_ONBOARDING_ISSUE_SIGNER_REJECTED:
+    case MARMOT_ONBOARDING_ISSUE_RECORD_CHANGED:
+        return Problem::other;
+    }
+    return Problem::other;
 }
 
 std::vector<Chat> chats(const MarmotChatListWindowSnapshot& snapshot, const std::string& ownId) {

@@ -38,14 +38,20 @@ docs are given from the root.
     replaces them.
   - `scripts/`: `draw-icon.swift` draws the app icon, `sync-marmotkit.sh` moves to another
     MarmotKit release.
-- `src/linux/`: the C++ app for Linux on Qt 6, built with CMake. Its library is built, chat
-  without sign-in by key; the app is not.
+- `src/linux/`: the C++ app for Linux on Qt 6, built with CMake. Chat is built: the library, the
+  view models and the views. The app builds but has not been started yet.
   - `CMakeLists.txt`: the build. It downloads Marmot C into `src/linux/build/deps` and checks
     the archive against the SHA-256 it names.
   - `core/`: `kannu_core`, everything that is not a view. `include/kannu/` holds the models,
     `ChatService` and `KannuClient`, the one class that calls Marmot C; `src/mapping.cpp` turns
     Marmot C's records into the models; `tests/` the GoogleTest tests, `relay_tests.cpp` among
     them.
+  - `models/`: `kannu_models`, the QML module `Kannu.Models`, one QObject view model per screen
+    over `ChatService`, giving typed values only. `testing/` holds the fake `ChatService` the
+    tests and the pictures use; `tests/` the model tests and `view_shots.cpp`.
+  - `views/`: `kannu_views`, the QML module `Kannu.Views`. `Texts.qml` holds the words for every
+    typed value; `Main.qml` is the window.
+  - `app/`: `main.cpp` of the `kannu` executable, which wires in the real `KannuClient`.
 - `src/android/`: the Kotlin and Compose app. Not built yet.
 
 ## Building and testing the Apple app
@@ -269,10 +275,12 @@ docker stop kannu-test-relay
 - WebRTC is pinned in `src/apple/KannuCore/Package.swift` by version and checksum. To move it, take
   both from the `Package.swift` of the new release of `livekit/webrtc-xcframework`.
 
-## Building and testing the Linux library
+## Building and testing the Linux app
 
-It needs `cmake`, `ninja`, `gcc` and `gtest` from pacman. The commands run from the repository
-root. Configure once; the first time downloads Marmot C 0.21.0, 233 MB:
+It needs `cmake`, `ninja`, `gcc`, `gtest`, `qt6-base` and `qt6-declarative` from pacman, and on
+KDE Plasma `qqc2-desktop-style` for the desktop's own style. The commands run from the repository
+root. Configure once; the first time downloads Marmot C 0.21.0, 233 MB. Add
+`-DKANNU_BUILD_APP=OFF` to build the library and its tests without Qt:
 
 ```bash
 cmake -S src/linux -B src/linux/build -G Ninja
@@ -284,7 +292,8 @@ Build:
 cmake --build src/linux/build
 ```
 
-Unit tests, the verify command. They open no window, keyring, microphone or network:
+Unit tests of the library and the view models, the verify command. They open no window,
+keyring, microphone or network:
 
 ```bash
 ctest --test-dir src/linux/build
@@ -298,9 +307,33 @@ keeps their keys in memory and chats between them in a group. It runs only with
 KANNU_RELAY_TESTS=1 ctest --test-dir src/linux/build -R RelayIntegration -V
 ```
 
+Check the QML views:
+
+```bash
+cmake --build src/linux/build --target kannu_views_qmllint
+```
+
+Draw every screen over the fake service with sample data, offscreen, as PNGs in
+`src/linux/build/view-shots`. It uses the style Plasma gives the app, `org.kde.desktop`; set
+`QT_QUICK_CONTROLS_STYLE` to see another, such as Fusion:
+
+```bash
+src/linux/build/kannu_view_shots src/linux/build/view-shots
+```
+
+Start the app. It opens a window, keeps account keys in the desktop's keyring and its data under
+`~/.local/share/kannu/marmot`, so a session starts it only when asked to:
+
+```bash
+src/linux/build/kannu
+```
+
 - Run the tests through ctest: it points the session bus at a socket that does not exist, so a
-  test that reached for the keyring would fail instead of touching it. Every test passes
-  `KannuClient` a `MemorySecretStore` as well.
+  test that reached for the keyring would fail instead of touching it, and sets
+  `QT_QPA_PLATFORM=offscreen` for the model tests. Every test passes `KannuClient` a
+  `MemorySecretStore` as well.
+- The views hold no logic beyond bindings and calls into the view models, and every text a person
+  reads goes through `qsTr`. Text other people wrote is shown with `textFormat: Text.PlainText`.
 - Marmot C is pinned in `src/linux/CMakeLists.txt` by version and checksum, both from its
   release. It moves together with MarmotKit, to the same MDK release.
 - `KannuClient::setLog` receives what Marmot answered each group event sent, each group's joins

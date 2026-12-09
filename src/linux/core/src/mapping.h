@@ -19,6 +19,13 @@ ChatTitle title(const MarmotPresentationText& text);
 AccountSetupState setupState(MarmotAccountSetupReadiness readiness);
 MemberOutcome outcome(const MarmotMemberResolutionOutcome& outcome);
 
+SignInProgress signIn(const MarmotOnboardingSnapshot& snapshot);
+SignInProgress::Step step(const MarmotOnboardingStepState& state);
+SignInProgress::StepKind stepKind(MarmotOnboardingStep step);
+MarmotOnboardingStep marmotStep(SignInProgress::StepKind kind);
+// Empty for a finding that reports no problem.
+std::optional<SignInProgress::Problem> problem(MarmotOnboardingIssue issue);
+
 std::vector<Chat> chats(const MarmotChatListWindowSnapshot& snapshot, const std::string& ownId);
 Chat chat(const MarmotPresentedChatRow& presented, const std::string& ownId);
 Conversation conversation(const MarmotConversationWindowSnapshot& snapshot);

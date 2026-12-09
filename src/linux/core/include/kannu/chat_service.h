@@ -35,6 +35,20 @@ public:
     virtual Account createAccount() = 0;
     virtual AccountSetupState setupState(const Account& account) = 0;
 
+    // Takes an nsec only: Marmot would open a read-only account for an npub.
+    virtual SignInProgress beginSignIn(const std::string& secretKey) = 0;
+    // The unfinished sign-in of an account, or empty when it has none.
+    virtual std::optional<SignInProgress> pendingSignIn(const std::string& accountId) = 0;
+    virtual std::unique_ptr<Subscription> signInUpdates(
+        const std::string& accountId, std::function<void(SignInProgress)> onUpdate,
+        ErrorHandler onError) = 0;
+    // Runs the checks until they finish or need the user.
+    virtual SignInProgress continueSignIn(const std::string& accountId) = 0;
+    virtual SignInProgress performSignIn(const SignInCommand& command,
+                                         const SignInProgress& progress) = 0;
+    // Leaves nothing of the key on the device.
+    virtual void cancelSignIn(const std::string& accountId) = 0;
+
     // Reads an npub, a hex key, an nprofile or a nostr: link.
     virtual Member resolveMember(const std::string& reference) = 0;
     virtual GroupCreation createGroup(const std::string& name, const std::vector<Member>& members,

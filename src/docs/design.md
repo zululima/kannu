@@ -474,7 +474,8 @@ iPhone simulator.
 ## The Linux app
 
 Started on 2026-12-08 with its library, `kannu_core` under `src/linux/`, which chats through
-Marmot C and has no window yet. The plan below is Claude's of 2026-12-08, written on the Mac. The
+Marmot C. Since 2026-12-09 it has view models, QML views and an app target, which is built but has
+not been started. The plan below is Claude's of 2026-12-08, written on the Mac. The
 column Checked holds what a session on Akira's CachyOS desktop found the same evening, by the
 command, file or source it names. The desktop runs KDE Plasma 6.8.4 (`plasmashell --version`).
 
@@ -483,14 +484,14 @@ command, file or source it names. The desktop runs KDE Plasma 6.8.4 (`plasmashel
 | Toolkit | Qt 6, the views in QML, the rest in C++ | Akira's pick, see [Decisions](#decisions). pacman: `qt6-base 6.12.1-1`, `qt6-declarative 6.12.1-1`. The Wayland platform plugin is in qt6-base (`/usr/lib/qt6/plugins/platforms/libqwayland.so`), so `qt6-wayland`, not installed, is not needed |
 | Session | | Wayland: `XDG_SESSION_TYPE=wayland`, and `loginctl` shows the session on seat0 with type wayland and desktop KDE |
 | Build tools | CMake | pacman: `cmake 4.5.1-1`, `ninja 1.13.2-3`, `gcc 16.2.1+r23+gd564253eb6c8-1` (`c++` is GCC), `clang 23.1.5-1`, `gtest 1.18.0-1`. Nothing is missing. The library builds with GCC; the WebRTC side needs clang, see WebRTC |
-| Folder | `src/linux/`, built with CMake: a library with everything that is not a view, and the app with the QML views, as `KannuCore` and `Kannu` are on the Mac | The library is built, see [The Linux build](#the-linux-build). The app is not |
+| Folder | `src/linux/`, built with CMake: a library with everything that is not a view, and the app with the QML views, as `KannuCore` and `Kannu` are on the Mac | The library, the view models and the app with its views are built, see [The Linux build](#the-linux-build). The app has not been started: started for real it opens a window and reaches the keyring |
 | Marmot | Marmot C from the MDK release the Apple app's MarmotKit comes from, linked as `libmarmot_c`. One class talks to it, behind an interface, as `KannuClient` does behind `ChatService` | Release `marmotc-v0.21.0` holds `marmot-c-linux-x86_64-0.21.0.zip`, 233 MB, and its `.sha256`, which matched [15]. It and `marmotkit-v0.21.0` are tags of one MDK commit, `abf100f10`, so both apps run one runtime. The archive holds `libmarmot_c.so` (111 MB, no SONAME, its newest glibc symbol version 2.39), `libmarmot_c.a` (687 MB), `marmot.h`, a pkg-config file, the guide [3] and API references for C and for the Swift and Kotlin bindings. Every MarmotKit call of `KannuClient.swift` has a C counterpart, see [Marmot C against MarmotKit](#marmot-c-against-marmotkit) |
 | WebRTC | Google's WebRTC as LiveKit builds it for Linux, the build the Apple app uses for Mac and iPhone. One class uses it, behind an interface, as `WebRTCCallEngine` does behind `CallEngine` | `webrtc-linux-x64-release.zip` of LiveKit's release `webrtc-a6e4448`, 156 MB, with the SHA-256 GitHub lists for it [16]. It is WebRTC M150: the build script syncs the `m150_release` branch of `webrtc-sdk/webrtc` [17], and the release is named for that branch's head when it was made, commit `a6e44487fb` of 2026-12-01. The Apple app's 150.7871.10 is commit `45da21b2e4` of the same branch [18], two commits later; one of the two turns on post-quantum key exchange in DTLS, X25519MLKEM768, by default [19], so the Mac offers it and Linux does not. Not checked: that the two link, which DTLS should allow by falling back to a group both have. The archive holds `lib/libwebrtc.a` (86 MB), 53047 files of headers (520 MB, 52162 of them `.h`), `args.gn`, two ninja files and `LICENSE.md`. It is built with Chromium's own libc++ (`use_custom_libcxx = true`, namespace `std::__Cr`), whose compiled code is inside `libwebrtc.a` and whose headers ship beside it [20]. A program that makes a PeerConnectionFactory with WebRTC's dummy audio device, a PeerConnection and an offer compiles with clang 23 against those headers and links, alone and with Qt 6, see [The Linux build](#the-linux-build) |
 | Sound | The microphone and the speakers through WebRTC's own audio device code | PipeWire: pacman `pipewire 1:1.6.12-1`, `pipewire-pulse 1:1.6.12-1`, `wireplumber 0.5.19-1`, no `pulseaudio`; `pactl info` names the server "PulseAudio (on PipeWire 1.6.12)". `libwebrtc.a` holds WebRTC's PulseAudio and ALSA devices, which load `libpulse.so.0` or `libasound.so.2` when they start, and `libpulse 17.0` is installed. Not checked: that a call's sound works, which needs the microphone |
 | Screen capture | The desktop portal's screen cast, which shows the system's own picker and hands over a PipeWire stream, so Kannu lists no windows itself, as on the Mac | pacman: `xdg-desktop-portal 1.22.1-2`, `xdg-desktop-portal-kde 6.8.4-1`, running as the user services `xdg-desktop-portal` and `plasma-xdg-desktop-portal-kde`. The KDE backend serves ScreenCast, and the portal reports ScreenCast version 6 with monitor, window and virtual sources (`busctl --user get-property`, `AvailableSourceTypes` 7). WebRTC is built with `rtc_use_pipewire = true` and loads `libpipewire-0.3.so.0` at run time; `libpipewire 1:1.6.12-1` is installed. Not tried: a screen cast, which brings up the picker |
 | Keys | The desktop's keyring, never a file of Kannu's own | Marmot C keeps account keys in the Secret Service over D-Bus, through `zbus-secret-service-keyring-store` [21], under the deployment's keychain service, unless the app passes a store of its own. Here KWallet's `ksecretd` owns `org.freedesktop.secrets` on the session bus (`busctl --user list`). Marmot C keeps no other key there: each database key is derived from the account's secret and a salt of that database [22]. Not tried: a key in the Secret Service; the tests leave it untouched |
-| Texts | Written in the QML views and marked for translation there. The library returns typed values, never sentences | The library returns typed values. No view yet |
-| Tests | Of the library alone: no window, no keyring, no microphone, no picker and no network, as on the Mac. The relay tests run only when asked for | Built, see [What the Linux tests showed](#what-the-linux-tests-showed) |
+| Texts | Written in the QML views and marked for translation there. The library returns typed values, never sentences | The library and the view models return typed values. The views hold every text, in English through `qsTr`, and `views/Texts.qml` turns the typed values into words, as `Texts.swift` does on the Mac. No translation exists yet |
+| Tests | Of the library alone: no window, no keyring, no microphone, no picker and no network, as on the Mac. The relay tests run only when asked for | Built for the library and, since 2026-12-09, for the view models over a fake `ChatService` under `QT_QPA_PLATFORM=offscreen`, see [What the Linux tests showed](#what-the-linux-tests-showed) |
 
 The order within the app is the one for every platform: chat first, then the voice room, then
 screen sharing, then the map. The first step before any view: a test in which two accounts made
@@ -504,17 +505,28 @@ implementation, the rule is made clearer there first.
 
 ### The Linux build
 
-All rows: Claude, 2026-12-08.
+All rows: Claude, 2026-12-08, apart from those that name 2026-12-09.
 
 | Part | Decision | Why |
 | --- | --- | --- |
-| Library | `kannu_core`, a static library in C++20 that uses no Qt: the models, `ChatService` and `KannuClient`, which is the one class that calls Marmot C. The view models come later, as a Qt layer over it | The QML views need QObject view models, while the client below them could serve a Windows app on another toolkit, see [Open](#open) |
+| Library | `kannu_core`, a static library in C++20 that uses no Qt: the models, `ChatService` and `KannuClient`, which is the one class that calls Marmot C. The view models are a Qt layer over it, `kannu_models` below | The QML views need QObject view models, while the client below them could serve a Windows app on another toolkit, see [Open](#open) |
 | Threads | Every `ChatService` call blocks until Marmot C answers. The chat list, a conversation and the group events reach handlers on threads of the client, each a `Subscription` that stops when it is destroyed | Marmot C's calls block, by its guide's rules [3]. The app makes them off its UI thread |
 | Marmot C | `libmarmot_c.so` of the release archive, which CMake downloads into `src/linux/build/deps` and checks against the SHA-256 in `src/linux/CMakeLists.txt` | The static library is 687 MB. The `.so` has no SONAME, so it is linked by name and found through the build's RPATH. How an installed app finds it is open |
 | Storage | `$XDG_DATA_HOME/kannu/marmot`, or `~/.local/share/kannu/marmot` when that is unset or relative, mode 700, the path with its links resolved | The place the XDG Base Directory spec gives user data. Marmot C refuses a root with a link in its path: "open directory component ... Not a directory", in the test of 2026-12-08 |
 | Account keys | Marmot C's default, the Secret Service, under the service `app.kannu` | As on the Mac. The tests pass their own store and point the session bus at a socket that does not exist, so a call that reached for the keyring would fail |
 | Services and what others can see | As on the Mac: the neutral deployment, attachments left to the app, no avatar fetches, no client name | See [The Mac and iPhone app](#the-mac-and-iphone-app) |
-| Sign-in | The first step builds a new account only. Signing in with an existing key is not built | Its C calls exist, see below |
+| Sign-in | 2026-12-09: signing in with an existing key as `KannuClient.swift` does it, through Marmot C's onboarding calls, with the same steps, actions and relay proposals. The client checks the nsec's bech32 checksum itself and wipes the key from memory after Marmot C took it. A cancelled sign-in cancels the onboarding and removes the account, so its key leaves the store | Marmot C answers a malformed key such as `nsec1notakey` with status 31, a runtime fault, not `INVALID_IDENTITY` (test of 2026-12-09), so the client could not tell a wrong key from a broken runtime without its own check |
+| View models | 2026-12-09: `kannu_models`, a static Qt library under `src/linux/models/` and the QML module `Kannu.Models`, with one QObject per screen as the Swift view models have it: `SessionModel` for onboarding, `SignInModel`, `ChatListModel` with the invitations, `ConversationModel`, `NewGroupModel`, `InviteModel` and their `MemberEntry`. The voice room, screen sharing and the map are left out | The views stay bindings, and the models are tested without a window |
+| Typed values | 2026-12-09: the models give enums, never sentences. They are in the namespace `KannuEnums`, which QML knows as `Kannu`, as in `Kannu.Phase.Ready`, and `static_assert`s keep their order in step with the library's | The texts live in the views, as on the Mac. QML needs enum values that start with a capital, while the library's start in lower case |
+| Who makes a model | 2026-12-09: `SessionModel` makes each screen's model and replaces the previous one of its kind; before an account is signed in it makes none | A model needs the account and the service, which QML has no business holding. A replaced model is deleted, which ends its subscription |
+| Threads in the models | 2026-12-09: each `ChatService` call runs on Qt's global thread pool, and its answer is posted back to the main thread, where a `QPointer` made on that thread drops it if the model is gone | The calls block (Threads, above), and a view can close before Marmot answers |
+| Lists | 2026-12-09: the chats, the messages and the members are list models that compare ids. While the ids shown stay in order, changed rows are updated in place and new ones added at the end; otherwise the list is reset | Marmot hands over whole snapshots. Updating in place keeps the scroll position and the selection when a message arrives |
+| Views | 2026-12-09: QML under `src/linux/views/`, the module `Kannu.Views`, on Qt Quick Controls with no logic beyond bindings and calls into the models. Text that other people wrote, such as names and messages, is shown as plain text | A Label's default text format guesses rich text, which would let a member's name or message carry markup |
+| Style | 2026-12-09: the app sets no style and is a `QApplication`. On Plasma, plasma-integration's platform theme then sets `org.kde.desktop` from qqc2-desktop-style, or `org.kde.union` when the widget style in `kdeglobals` is Union; a `QGuiApplication` would get `org.kde.breeze`. `QT_QUICK_CONTROLS_STYLE` overrides it. Elsewhere Qt's own default applies. Installed here: `qqc2-desktop-style 6.32.0-1`, `qqc2-breeze-style 6.8.4-1`, `union 6.8.4-1`, `kirigami 6.32.0-1`, and Qt's Basic, Fusion, Material, Universal, Imagine and FluentWinUI3. This desktop's widget style is Breeze (`widgetStyle=Breeze` in `~/.config/kdeglobals`), so the app gets `org.kde.desktop` | So the desktop's own style and colour scheme apply on KDE Plasma. `KdePlatformTheme::setQtQuickControlsTheme` in plasma-integration 6.8.4 [25] |
+| Buttons and colours | 2026-12-09: every button shows its text, with an icon from the theme beside it where one fits. The views set two colours of their own: the message bubbles' tints and Breeze's negative red, `#da4453`, for a message not sent and a wrong key | Under Fusion with no icon theme, icon-only buttons were drawn empty. A Page's palette left the colour scheme's text colour out: text coloured from it came out near black on Breeze Dark |
+| Window | 2026-12-09: at least 560 pixels wide, with the chat list and the open conversation side by side, at least 240 and 280 wide | There is no narrow layout yet |
+| App | 2026-12-09: the executable `kannu`, `app/main.cpp`, which hands `SessionModel` a `KannuClient` over `Configuration::standard()`. Built, never started in the session that made it | Started for real it opens a window and reaches the keyring |
+| Pictures of the views | 2026-12-09: `kannu_view_shots`, which loads each screen over the fake service with sample data under the offscreen platform and Qt's software renderer and saves a PNG of it. It sets `org.kde.desktop` itself unless `QT_QUICK_CONTROLS_STYLE` names another, and the Breeze icons | The offscreen platform loads no platform theme, so nothing else would pick the style the app gets on Plasma |
 | WebRTC | Behind one shared library of Kannu's own that exports C functions only. It is built with clang against WebRTC's libc++, with every symbol of `libwebrtc.a` hidden (`-Wl,--exclude-libs,ALL`). Qt, `kannu_core` and the app use the system's libstdc++ | Two standard libraries meet in one program. Linked straight into a Qt program, WebRTC's `operator new` and `operator delete` became the program's, for Qt too (`nm -D` showed `_Znwm` and `_ZdlPv` exported). Sealed, the library exported one symbol. LiveKit's build script calls the libc++ an ABI contract: libstdc++ lays out `std::span` differently [20] |
 | Video codecs | The app builds its own codec factories from WebRTC's template headers: H.264 through OpenH264 and FFmpeg, and VP8 | `libwebrtc.a` has neither `EnableMediaWithDefaults` nor built-in video factories: the probe's first link failed on the former |
 | Tests | GoogleTest, run by ctest | On the desktop already, and ctest runs each test in a process of its own |
@@ -558,7 +570,7 @@ subscription has a blocking `next` with a timeout, or a callback, in place of `n
 | `openConversationWindow` | `marmot_open_conversation_window`, `marmot_conversation_window_subscription_snapshot`, `_next` and `_cancel` |
 | `sendTextWithClientToken`, `markTimelineMessageRead`, `sendCustomEvent` | `marmot_send_text_with_client_token`, `marmot_mark_timeline_message_read`, `marmot_send_custom_event` |
 
-`kannu_core` calls all of them but the sign-in ones. The Mac's relay test also calls
+`kannu_core` calls all of them, the sign-in ones since 2026-12-09. The Mac's relay test also calls
 `createIdentity` and `revealNsec`, which are `marmot_create_identity` and `marmot_reveal_nsec`.
 
 ### What the Linux tests showed
@@ -588,8 +600,32 @@ On 2026-12-08, on the CachyOS desktop.
   seconds. The first fault came after 13 seconds, as the Mac's "publish failed: send event timed
   out" did that afternoon.
 
-Not built: signing in with an existing key, the view models, the app, the voice room, screen
-sharing, the map, and the test in which an account of the Linux library chats with the Mac app.
+On 2026-12-09, on the same desktop.
+
+- ctest runs 61 tests in 0.8 seconds: 33 of `kannu_core`, of which the 2 relay tests are skipped
+  unless asked for, and 28 of the view models over the fake service. All pass, and pass again
+  with no network (`unshare -rn`).
+- The relay tests, run once from 18:57:44 to 18:57:53 EET over `relay.primal.net`, both passed.
+  In the chat test, 4.86 seconds, Alice's account was `networkReady` at once and Bob's after a
+  second, each text reached the other side within 4 seconds, and the custom event 4242 went out.
+  In the sign-in test, 3.65 seconds, an account made by the client was `networkReady` at once; a
+  sign-in with its key that was cancelled left no account and an empty store; a second sign-in
+  stopped once, at the device notice, which offered Continue and Try again and said other
+  sign-ins were possible, and was ready after one answer. So the timeouts on `relay.primal.net`
+  of 2026-12-08 did not come back.
+- `kannu_view_shots` drew nine screens under `org.kde.desktop` with this desktop's Breeze Dark
+  colours, and again under Fusion and under Union. Fixed after looking at them: delivery labels
+  and message text near black on the dark scheme, icon-only buttons empty under Fusion, and
+  message bubbles one letter wide, as a wrapping text area reports its wrapped width. Left as
+  found: under Union the selected chat has no highlight, and buttons and the message field have
+  no frame. qmllint reports nothing on the views.
+
+Not built: a narrow layout, translations, packaging and how an installed app finds
+`libmarmot_c.so`, the loopback relays that the Mac's relay tests and debug builds allow since 2026-12-09, the voice room,
+screen sharing, the map, and the test in which an account of the Linux library chats with the Mac
+app. Not checked: the app started for real, with a window, the keyring and the relays; the
+dialogs opened inside the window, whose views the pictures show alone; keyboard use and screen
+readers.
 
 ## Guest rooms
 
@@ -757,3 +793,4 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
 22. https://github.com/marmot-protocol/mdk/blob/marmotc-v0.21.0/crates/marmot-app/src/sqlcipher.rs
 23. https://github.com/scsibug/nostr-rs-relay
 24. https://github.com/marmot-protocol/mdk/blob/marmotkit-v0.21.0/crates/transport-nostr/src/safety.rs
+25. https://invent.kde.org/plasma/plasma-integration/-/blob/v6.8.4/qt6/src/platformtheme/kdeplatformtheme.cpp

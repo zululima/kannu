@@ -33,6 +33,90 @@ enum class AccountSetupState {
     recoveryRequired,
 };
 
+// Marmot's checks on an existing key before it may chat, as one complete state. Every update
+// replaces the previous one.
+struct SignInProgress {
+    enum class StepKind { profile, follows, relays, inboxRelays, deviceNotice, keyPackage };
+    enum class Status { pending, checking, passed, needsInput, failed, skipped };
+    // What the user may do about a step. Marmot offers more (editing relays, profile and follows
+    // by hand); those are not built yet and are left out here.
+    enum class Action { retry, continueWithout, useRecommendedRelays, continueAnyway };
+    enum class Problem { missing, unreachable, refused, invalid, other };
+    // What the search for the account's other installations found. None of the three proves
+    // that there is or is not another device.
+    enum class OtherDevices { noneFound, possible, unknown };
+
+    struct Step {
+        StepKind kind = StepKind::profile;
+        Status status = Status::pending;
+        std::vector<Action> actions;
+        std::vector<Problem> problems;
+
+        bool operator==(const Step&) const = default;
+    };
+
+    // A change to the account's published relay list that Marmot prepared and signs only after
+    // the user approves it.
+    struct Proposal {
+        StepKind step = StepKind::relays;
+        std::vector<std::string> relays;
+        // True when a relay that could hold a newer list did not answer.
+        bool isInconclusive = false;
+
+        bool operator==(const Proposal&) const = default;
+    };
+
+    std::string accountId;
+    std::uint64_t revision = 0;
+    std::optional<std::string> recoveryEpoch;
+    bool isReady = false;
+    std::vector<Step> steps;
+    std::optional<Proposal> proposal;
+    std::optional<OtherDevices> otherDevices;
+
+    // True when the checks stopped and wait for the user.
+    bool needsUser() const {
+        if (proposal) return true;
+        for (const auto& step : steps)
+            if (step.status == Status::needsInput || step.status == Status::failed) return true;
+        return false;
+    }
+
+    bool operator==(const SignInProgress&) const = default;
+};
+
+struct SignInCommand {
+    enum class Kind {
+        retry,
+        continueWithout,
+        useRecommendedRelays,
+        approveProposal,
+        discardProposal,
+        acknowledgeDeviceNotice,
+    };
+
+    Kind kind = Kind::retry;
+    // The step the first three act on; the others ignore it.
+    SignInProgress::StepKind step = SignInProgress::StepKind::profile;
+
+    // The command an action offered at a step stands for.
+    static SignInCommand forAction(SignInProgress::Action action, SignInProgress::StepKind step) {
+        switch (action) {
+        case SignInProgress::Action::retry:
+            return {Kind::retry, step};
+        case SignInProgress::Action::continueWithout:
+            return {Kind::continueWithout, step};
+        case SignInProgress::Action::useRecommendedRelays:
+            return {Kind::useRecommendedRelays, step};
+        case SignInProgress::Action::continueAnyway:
+            break;
+        }
+        return {Kind::acknowledgeDeviceNotice, step};
+    }
+
+    bool operator==(const SignInCommand&) const = default;
+};
+
 struct Member {
     std::string id;
     std::string npub;
@@ -197,6 +281,7 @@ public:
         // Another process holds the storage root.
         storageBusy,
         invalidMemberReference,
+        invalidSecretKey,
         accountAlreadyOnDevice,
         notReady,
         // Marmot C's own description, for errors the app has no wording for.

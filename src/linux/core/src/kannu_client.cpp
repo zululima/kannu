@@ -10,6 +10,7 @@
 #include <mutex>
 #include <random>
 #include <set>
+#include <string_view>
 #include <thread>
 
 #include <marmot.h>
@@ -418,6 +419,153 @@ AccountSetupState KannuClient::setupState(const Account& account) {
     MarmotAccountSetupReadiness readiness{};
     check(marmot_account_setup_readiness(runtime_->client, account.reference.c_str(), &readiness));
     return mapping::setupState(readiness);
+}
+
+// Signing in with an existing key
+
+namespace {
+
+using OwnedSnapshot = Owned<MarmotOnboardingSnapshot, marmot_onboarding_snapshot_free>;
+
+// NIP-19's bech32 form of a 32-byte secret key, checksum included. Marmot C answers a malformed
+// nsec with its generic runtime status, so Kannu checks the form itself.
+bool isSecretKey(const std::string& key) {
+    static constexpr std::string_view charset = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    static constexpr std::string_view prefix = "nsec1";
+    // 32 bytes are 52 groups of five bits, and the checksum six more.
+    if (!key.starts_with(prefix) || key.size() != prefix.size() + 52 + 6) return false;
+    std::vector<std::uint8_t> values;
+    for (char c : std::string_view("nsec")) values.push_back(static_cast<std::uint8_t>(c) >> 5);
+    values.push_back(0);
+    for (char c : std::string_view("nsec")) values.push_back(static_cast<std::uint8_t>(c) & 31);
+    for (char c : std::string_view(key).substr(prefix.size())) {
+        const auto at = charset.find(c);
+        if (at == std::string_view::npos) return false;
+        values.push_back(static_cast<std::uint8_t>(at));
+    }
+    static constexpr std::uint32_t generator[] = {0x3b6a57b2, 0x26508e6d, 0x1ea119fa,
+                                                  0x3d4233dd, 0x2a1462b3};
+    std::uint32_t check = 1;
+    for (auto value : values) {
+        const std::uint32_t top = check >> 25;
+        check = ((check & 0x1ffffff) << 5) ^ value;
+        for (int i = 0; i < 5; ++i)
+            if ((top >> i) & 1) check ^= generator[i];
+    }
+    // The last data group carries four padding bits, which must be zero.
+    const std::uint8_t lastDataGroup = values[values.size() - 7];
+    return check == 1 && (lastDataGroup & 0x0f) == 0;
+}
+
+SignInProgress signedIn(const OwnedSnapshot& snapshot) {
+    if (!snapshot) throw Error(Error::Code::other, "Marmot C returned no sign-in snapshot");
+    return mapping::signIn(*snapshot);
+}
+
+}  // namespace
+
+SignInProgress KannuClient::beginSignIn(const std::string& secretKey) {
+    std::string key = trimmed(secretKey);
+    // Marmot would take an npub too and open a read-only account.
+    if (!isSecretKey(key)) {
+        explicit_bzero(key.data(), key.size());
+        throw Error(Error::Code::invalidSecretKey, "not an nsec");
+    }
+    const CStrings relays(configuration_.relays);
+    const CStrings discovery(configuration_.discoveryRelays);
+    const CStrings inbox(configuration_.inboxRelays);
+    OwnedSnapshot snapshot;
+    const MarmotStatus status = marmot_begin_onboarding_with_options(
+        runtime_->client, key.c_str(), relays.data(), relays.size(), discovery.data(),
+        discovery.size(), inbox.data(), inbox.size(), 0, snapshot.out());
+    explicit_bzero(key.data(), key.size());
+    if (status == MARMOT_STATUS_INVALID_IDENTITY)
+        throw Error(Error::Code::invalidSecretKey, lastError());
+    check(status);
+    return signedIn(snapshot);
+}
+
+std::optional<SignInProgress> KannuClient::pendingSignIn(const std::string& accountId) {
+    OwnedSnapshot snapshot;
+    check(marmot_onboarding_snapshot(runtime_->client, accountId.c_str(), snapshot.out()));
+    if (!snapshot || snapshot->ready) return std::nullopt;
+    return mapping::signIn(*snapshot);
+}
+
+std::unique_ptr<Subscription> KannuClient::signInUpdates(
+    const std::string& accountId, std::function<void(SignInProgress)> onUpdate,
+    ErrorHandler onError) {
+    MarmotOnboardingSubscription* subscription = nullptr;
+    check(marmot_subscribe_onboarding(runtime_->client, accountId.c_str(), &subscription));
+    auto deliver = [onUpdate = std::move(onUpdate)](const MarmotOnboardingSnapshot& snapshot) {
+        onUpdate(mapping::signIn(snapshot));
+    };
+    return std::make_unique<ReaderSubscription>(
+        runtime_,
+        [subscription, deliver, onError = std::move(onError)](const std::atomic<bool>& stop) {
+            OwnedSnapshot first;
+            if (marmot_onboarding_subscription_snapshot(subscription, first.out()) ==
+                    MARMOT_STATUS_OK &&
+                first)
+                deliver(*first);
+            readUpdates<MarmotOnboardingSnapshot, marmot_onboarding_snapshot_free>(
+                subscription, marmot_onboarding_subscription_next, stop, deliver, onError);
+        },
+        nullptr, [subscription] { marmot_onboarding_subscription_free(subscription); });
+}
+
+SignInProgress KannuClient::continueSignIn(const std::string& accountId) {
+    OwnedSnapshot snapshot;
+    check(marmot_run_onboarding(runtime_->client, accountId.c_str(), snapshot.out()));
+    return signedIn(snapshot);
+}
+
+SignInProgress KannuClient::performSignIn(const SignInCommand& command,
+                                          const SignInProgress& progress) {
+    MarmotClient* client = runtime_->client;
+    const char* account = progress.accountId.c_str();
+    const auto step = static_cast<std::uint32_t>(mapping::marmotStep(command.step));
+    const char* epoch = progress.recoveryEpoch ? progress.recoveryEpoch->c_str() : nullptr;
+    OwnedSnapshot snapshot;
+    using Kind = SignInCommand::Kind;
+    switch (command.kind) {
+    case Kind::retry:
+        check(marmot_retry_onboarding_step(client, account, step, snapshot.out()));
+        break;
+    case Kind::continueWithout:
+        check(marmot_continue_onboarding_without(client, account, step, snapshot.out()));
+        break;
+    case Kind::useRecommendedRelays:
+        check(marmot_propose_onboarding_recommended_relays(client, account, step,
+                                                           snapshot.out()));
+        break;
+    case Kind::discardProposal:
+        check(marmot_cancel_onboarding_repair(client, account, snapshot.out()));
+        break;
+    // An attempt Marmot recovered accepts approvals only with its epoch.
+    case Kind::approveProposal:
+        check(epoch ? marmot_approve_onboarding_repair_in_epoch(client, account,
+                                                                progress.revision, epoch,
+                                                                snapshot.out())
+                    : marmot_approve_onboarding_repair(client, account, progress.revision,
+                                                       snapshot.out()));
+        break;
+    case Kind::acknowledgeDeviceNotice:
+        check(epoch ? marmot_acknowledge_onboarding_single_device_in_epoch(
+                          client, account, progress.revision, epoch, snapshot.out())
+                    : marmot_acknowledge_onboarding_single_device(client, account,
+                                                                  progress.revision,
+                                                                  snapshot.out()));
+        break;
+    }
+    return signedIn(snapshot);
+}
+
+void KannuClient::cancelSignIn(const std::string& accountId) {
+    check(marmot_cancel_onboarding(runtime_->client, accountId.c_str()));
+    // Cancelling only signs the key out. Nothing of a key the user backed out of should stay
+    // on the device.
+    check(marmot_remove_account(runtime_->client, accountId.c_str()));
 }
 
 // Groups

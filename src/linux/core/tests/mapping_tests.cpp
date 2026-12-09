@@ -269,5 +269,138 @@ TEST(Mapping, errorsTheAppHasWordsFor) {
     EXPECT_STREQ(other.what(), "Marmot C status 16: send event timed out");
 }
 
+MarmotOnboardingStepState onboardingStep(MarmotOnboardingStep step, MarmotOnboardingStatus status,
+                                         std::vector<MarmotOnboardingAction>& actions,
+                                         std::vector<MarmotOnboardingFinding>& findings) {
+    MarmotOnboardingStepState state{};
+    state.step = step;
+    state.status = status;
+    state.actions = actions.data();
+    state.actions_len = actions.size();
+    state.findings = findings.data();
+    state.findings_len = findings.size();
+    return state;
+}
+
+std::vector<MarmotOnboardingFinding> findings(std::vector<MarmotOnboardingIssue> issues) {
+    std::vector<MarmotOnboardingFinding> result;
+    for (auto issue : issues) {
+        MarmotOnboardingFinding finding{};
+        finding.issue = issue;
+        result.push_back(finding);
+    }
+    return result;
+}
+
+TEST(Mapping, signInOffersOnlyTheActionsKannuBuilt) {
+    using Progress = SignInProgress;
+    std::vector<MarmotOnboardingAction> none;
+    std::vector<MarmotOnboardingAction> relayActions{MARMOT_ONBOARDING_ACTION_USE_RECOMMENDED_RELAYS,
+                                                     MARMOT_ONBOARDING_ACTION_EDIT_RELAYS,
+                                                     MARMOT_ONBOARDING_ACTION_RETRY};
+    std::vector<MarmotOnboardingAction> noticeActions{MARMOT_ONBOARDING_ACTION_CONTINUE_ANYWAY,
+                                                      MARMOT_ONBOARDING_ACTION_CANCEL_ONBOARDING};
+    std::vector<MarmotOnboardingAction> retry{MARMOT_ONBOARDING_ACTION_RETRY};
+    auto noFindings = findings({});
+    auto relayFindings =
+        findings({MARMOT_ONBOARDING_ISSUE_MISSING, MARMOT_ONBOARDING_ISSUE_MISSING,
+                  MARMOT_ONBOARDING_ISSUE_INSPECTION_COMPLETED});
+    auto keyFindings =
+        findings({MARMOT_ONBOARDING_ISSUE_TIMED_OUT, MARMOT_ONBOARDING_ISSUE_RATE_LIMITED});
+    MarmotOnboardingStepState steps[] = {
+        onboardingStep(MARMOT_ONBOARDING_STEP_PROFILE, MARMOT_ONBOARDING_STATUS_PASSED, none,
+                       noFindings),
+        onboardingStep(MARMOT_ONBOARDING_STEP_RELAYS, MARMOT_ONBOARDING_STATUS_NEEDS_INPUT,
+                       relayActions, relayFindings),
+        onboardingStep(MARMOT_ONBOARDING_STEP_SINGLE_DEVICE, MARMOT_ONBOARDING_STATUS_NEEDS_INPUT,
+                       noticeActions, noFindings),
+        onboardingStep(MARMOT_ONBOARDING_STEP_KEY_PACKAGE,
+                       MARMOT_ONBOARDING_STATUS_RETRYABLE_FAILURE, retry, keyFindings),
+    };
+    MarmotOnboardingSnapshot snapshot{};
+    snapshot.account_id_hex = c("a");
+    snapshot.revision = 7;
+    snapshot.steps = steps;
+    snapshot.steps_len = 4;
+
+    const Progress progress = mapping::signIn(snapshot);
+    EXPECT_EQ(progress.revision, 7u);
+    EXPECT_TRUE(progress.needsUser());
+    ASSERT_EQ(progress.steps.size(), 4u);
+    EXPECT_EQ(progress.steps[0].kind, Progress::StepKind::profile);
+    EXPECT_EQ(progress.steps[1].kind, Progress::StepKind::relays);
+    EXPECT_EQ(progress.steps[2].kind, Progress::StepKind::deviceNotice);
+    EXPECT_EQ(progress.steps[3].kind, Progress::StepKind::keyPackage);
+    EXPECT_EQ(progress.steps[1].actions,
+              (std::vector{Progress::Action::useRecommendedRelays, Progress::Action::retry}));
+    EXPECT_EQ(progress.steps[1].problems, std::vector{Progress::Problem::missing});
+    EXPECT_EQ(progress.steps[2].actions, std::vector{Progress::Action::continueAnyway});
+    EXPECT_EQ(progress.steps[3].status, Progress::Status::failed);
+    EXPECT_EQ(progress.steps[3].problems,
+              (std::vector{Progress::Problem::unreachable, Progress::Problem::refused}));
+}
+
+TEST(Mapping, aSignInBeingCancelledIsNotReady) {
+    MarmotOnboardingSnapshot snapshot{};
+    snapshot.account_id_hex = c("a");
+    snapshot.revision = 1;
+    snapshot.ready = true;
+    snapshot.cancellation_pending = true;
+    EXPECT_FALSE(mapping::signIn(snapshot).isReady);
+    snapshot.cancellation_pending = false;
+    EXPECT_TRUE(mapping::signIn(snapshot).isReady);
+}
+
+TEST(Mapping, aRelayProposalListsEachRelayOnce) {
+    char* read[] = {c("wss://a"), c("wss://b")};
+    char* write[] = {c("wss://b"), c("wss://c")};
+    MarmotOnboardingRepairProposal proposal{};
+    proposal.step = MARMOT_ONBOARDING_STEP_RELAYS;
+    proposal.revision = 2;
+    proposal.read_relays = read;
+    proposal.read_relays_len = 2;
+    proposal.write_relays = write;
+    proposal.write_relays_len = 2;
+    proposal.inconclusive = true;
+    MarmotOnboardingSnapshot snapshot{};
+    snapshot.account_id_hex = c("a");
+    snapshot.revision = 2;
+    snapshot.proposal = &proposal;
+
+    const auto mapped = mapping::signIn(snapshot).proposal;
+    ASSERT_TRUE(mapped);
+    EXPECT_EQ(mapped->relays, (std::vector<std::string>{"wss://a", "wss://b", "wss://c"}));
+    EXPECT_TRUE(mapped->isInconclusive);
+}
+
+TEST(Mapping, theDeviceNoticeSaysWhatTheSearchFound) {
+    MarmotOnboardingSingleDeviceNotice notice{};
+    notice.discovery = MARMOT_ONBOARDING_DEVICE_DISCOVERY_OTHER_INSTALLATION_POSSIBLE;
+    MarmotOnboardingSnapshot snapshot{};
+    snapshot.account_id_hex = c("a");
+    snapshot.single_device_notice = &notice;
+    EXPECT_EQ(mapping::signIn(snapshot).otherDevices, SignInProgress::OtherDevices::possible);
+    snapshot.single_device_notice = nullptr;
+    EXPECT_FALSE(mapping::signIn(snapshot).otherDevices);
+}
+
+TEST(Mapping, everyActionStandsForACommandOnItsStep) {
+    using Progress = SignInProgress;
+    using Kind = SignInCommand::Kind;
+    const auto relays = Progress::StepKind::relays;
+    EXPECT_EQ(SignInCommand::forAction(Progress::Action::retry, relays),
+              (SignInCommand{Kind::retry, relays}));
+    EXPECT_EQ(SignInCommand::forAction(Progress::Action::continueWithout, relays),
+              (SignInCommand{Kind::continueWithout, relays}));
+    EXPECT_EQ(SignInCommand::forAction(Progress::Action::useRecommendedRelays, relays),
+              (SignInCommand{Kind::useRecommendedRelays, relays}));
+    EXPECT_EQ(SignInCommand::forAction(Progress::Action::continueAnyway, relays).kind,
+              Kind::acknowledgeDeviceNotice);
+    for (int kind = 0; kind <= int(Progress::StepKind::keyPackage); ++kind) {
+        const auto step = static_cast<Progress::StepKind>(kind);
+        EXPECT_EQ(mapping::stepKind(mapping::marmotStep(step)), step);
+    }
+}
+
 }  // namespace
 }  // namespace kannu

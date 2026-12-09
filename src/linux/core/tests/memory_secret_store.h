@@ -17,6 +17,14 @@ public:
         return secrets_.size();
     }
 
+    // The secret key in hex that Marmot stored for an account.
+    std::optional<std::string> secretKeyHex(const std::string& accountIdHex) {
+        std::lock_guard lock(mutex_);
+        auto found = secrets_.find(accountIdHex);
+        if (found == secrets_.end()) return std::nullopt;
+        return found->second.second;
+    }
+
     bool hasSecretForLabel(const std::string& label) override {
         std::lock_guard lock(mutex_);
         for (const auto& [id, secret] : secrets_)

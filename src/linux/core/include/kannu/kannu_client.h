@@ -48,6 +48,16 @@ public:
     Account createAccount() override;
     AccountSetupState setupState(const Account& account) override;
 
+    SignInProgress beginSignIn(const std::string& secretKey) override;
+    std::optional<SignInProgress> pendingSignIn(const std::string& accountId) override;
+    std::unique_ptr<Subscription> signInUpdates(const std::string& accountId,
+                                                std::function<void(SignInProgress)> onUpdate,
+                                                ErrorHandler onError) override;
+    SignInProgress continueSignIn(const std::string& accountId) override;
+    SignInProgress performSignIn(const SignInCommand& command,
+                                 const SignInProgress& progress) override;
+    void cancelSignIn(const std::string& accountId) override;
+
     Member resolveMember(const std::string& reference) override;
     GroupCreation createGroup(const std::string& name, const std::vector<Member>& members,
                               const Account& account) override;
