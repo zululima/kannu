@@ -129,8 +129,27 @@ What MarmotKit takes as a relay, from MDK's source [24]:
 - A name under `wss://` passes, whatever it resolves to.
 
 So this relay serves tests whose accounts all run on the Mac. An iPhone reaches a relay on the
-Mac only by a name with a certificate. Not checked: an iPhone simulator on the Mac, which shares
-the Mac's own address.
+Mac only by a name with a certificate.
+
+An iPhone simulator on the Mac shares the Mac's own address and reaches the relay. Akira,
+2026-12-09: "Simulator on the Mac", when asked how the screen sharing test gets a working relay.
+A debug build of either app started with the launch argument `-KannuTestRelay
+ws://127.0.0.1:7777` uses that relay alone, for its own, its inbox and its discovery relays, and
+keeps its accounts under a storage root and a keychain service of their own, so the accounts of
+the app's normal runs stay as they are. A release build ignores the argument. On 2026-12-09, on
+an iPhone 17 simulator booted without a window:
+
+- Both relay tests passed against the test relay: two accounts chatted and linked in the voice
+  room in 18 seconds.
+- The iPhone app, started with the argument, made a new key, and the relay held that account's
+  events.
+
+Not run yet: the Mac app with the argument, and a room between it and the simulator's app.
+
+After those runs the relay held events of seven kinds: 0, the profile; 3, the follow list;
+10002 and 10050, the relay lists; 30443, the KeyPackage; 1059, the wrapped invitation; and 445,
+the group message. The first five are not encrypted, and every account publishes them when it
+is made.
 
 ## The voice room
 
@@ -641,7 +660,12 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
   choices: a relay of Kannu's own, White Noise's relays if the Internet
   Privacy Foundation agrees, or Primal's alone. On 2026-12-08 that one relay took events so
   slowly that the voice room could not link two devices, see
-  [What the tests showed](#what-the-tests-showed).
+  [What the tests showed](#what-the-tests-showed). Akira, 2026-12-09: "also ill probably start
+  hosting my own encypted only nostr relay". Not decided yet, and no such relay exists. A relay
+  that took only encrypted events would refuse five of the seven kinds an account publishes, see
+  [A test relay on the Mac](#a-test-relay-on-the-mac), so it has to take those kinds too or
+  the accounts have to publish them elsewhere. It joins `defaultRelays` once the relay test
+  passes on it alone, and under a name with a certificate the iPhone reaches it.
 - Where pictures and files go. With no media server named, a new group is text only [2].
 - Whether the voice room's events and location updates should stay in each member's message
   database, where MarmotKit stores a custom event like a message. Every join leaves a join there,

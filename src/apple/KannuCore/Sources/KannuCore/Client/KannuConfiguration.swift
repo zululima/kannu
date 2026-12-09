@@ -26,6 +26,8 @@ public struct KannuConfiguration: Sendable, Equatable {
         "wss://purplepag.es",
     ]
     public static let keychainService = "app.kannu"
+    /// A debug build started with `-KannuTestRelay ws://127.0.0.1:7777` uses that relay alone.
+    public static let testRelayArgument = "KannuTestRelay"
     /// Asked by every device at each link of a call for the address its network shows to the
     /// internet, so two devices behind different routers can try to reach each other. The
     /// server's operator, Cloudflare, sees that address and nothing of the call. Empty means
@@ -51,17 +53,30 @@ public struct KannuConfiguration: Sendable, Equatable {
     /// Creates the storage root under Application Support and keeps it out of backups: the
     /// databases are encrypted with keys that never leave the device, so a restored copy is
     /// unreadable.
-    public static func standard(fileManager: FileManager = .default) throws -> KannuConfiguration {
+    ///
+    /// With a test relay the app uses that relay alone, and a storage root and keychain service
+    /// of their own, so the accounts of the app's normal runs stay as they are.
+    public static func standard(
+        testRelay: String? = nil, fileManager: FileManager = .default
+    ) throws -> KannuConfiguration {
         let support = try fileManager.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         var root = support.appendingPathComponent("Kannu", isDirectory: true)
-            .appendingPathComponent("marmot", isDirectory: true)
+            .appendingPathComponent(testRelay == nil ? "marmot" : "marmot-test", isDirectory: true)
         try fileManager.createDirectory(
             at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try root.setResourceValues(values)
-        return KannuConfiguration(rootPath: canonicalPath(of: root))
+        guard let testRelay else { return KannuConfiguration(rootPath: canonicalPath(of: root)) }
+        return KannuConfiguration(
+            rootPath: canonicalPath(of: root), relays: [testRelay], inboxRelays: [testRelay],
+            discoveryRelays: [testRelay], keychainService: keychainService + ".test",
+            allowsLoopbackRelays: isOnThisDevice(testRelay))
+    }
+
+    public static func isOnThisDevice(_ relay: String) -> Bool {
+        ["127.0.0.1", "localhost"].contains(URL(string: relay)?.host ?? "")
     }
 
     /// MarmotKit refuses a root with a link anywhere in its path. An iPhone's data lives under

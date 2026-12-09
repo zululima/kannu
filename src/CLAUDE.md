@@ -173,7 +173,25 @@ docker start kannu-test-relay && sleep 4 && \
   --filter RelayIntegrationTests
 ```
 
-Stop it afterwards:
+A debug build of either app uses that relay alone when it is started with `-KannuTestRelay`,
+and keeps the accounts it makes there apart from the app's normal ones. In a booted simulator:
+
+```bash
+xcrun simctl launch booted app.kannu.ios -KannuTestRelay ws://127.0.0.1:7777
+```
+
+The relay tests run on a simulator too, which gets its environment through `TEST_RUNNER_`:
+
+```bash
+set -o pipefail && TEST_RUNNER_KANNU_RELAY_TESTS=1 \
+  TEST_RUNNER_KANNU_TEST_RELAYS=ws://127.0.0.1:7777 \
+  xcodebuild -project src/apple/Kannu.xcodeproj -scheme Kannu-iOS \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -derivedDataPath src/apple/build CODE_SIGNING_ALLOWED=NO test \
+  -only-testing:KannuCoreTests/RelayIntegrationTests | xcbeautify
+```
+
+Stop the relay afterwards:
 
 ```bash
 docker stop kannu-test-relay

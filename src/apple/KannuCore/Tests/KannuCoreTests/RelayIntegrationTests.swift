@@ -289,9 +289,7 @@ private struct TestRoots {
         KannuConfiguration(
             rootPath: root.appendingPathComponent(name, isDirectory: true).path, relays: Self.relays,
             inboxRelays: Self.relays, discoveryRelays: Self.relays,
-            allowsLoopbackRelays: Self.relays.allSatisfy { relay in
-                ["127.0.0.1", "localhost"].contains(URL(string: relay)?.host ?? "")
-            })
+            allowsLoopbackRelays: Self.relays.allSatisfy(KannuConfiguration.isOnThisDevice))
     }
 
     func remove() {
