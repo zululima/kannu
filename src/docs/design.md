@@ -144,7 +144,26 @@ an iPhone 17 simulator booted without a window:
 - The iPhone app, started with the argument, made a new key, and the relay held that account's
   events.
 
-Not run yet: the Mac app with the argument, and a room between it and the simulator's app.
+On 2026-12-10 the signed Mac app, started with the argument, was in a room with the simulator's
+app. Akira's yes covered Kannu's window, the microphone and clicks sent to the Mac for about 10
+minutes:
+
+- The Mac app in its sandbox made a new key on the test relay. The simulator's app created a
+  group and invited that account. The invitation showed in the Mac app within 3 seconds, and
+  accepting it joined the group.
+- Both joined the group's voice room in the same second. The hello, the offer of 3987 bytes and
+  the answer of 3815 bytes passed through the relay within a second. macOS asked the Mac app
+  for no microphone permission again.
+- No link formed. macOS asked whether SimulatorTrampoline.xpc may access the microphone, its
+  question for the simulator, and nobody answered it. 10 seconds after the simulator's app had
+  asked for the microphone it was ended by an abort in `AURemoteIO::Initialize`, at
+  `_ReportRPCTimeout`, by its crash report. The Mac app's link failed 15 seconds after it began
+  connecting. That the unanswered question timed the audio unit out is read from the crash
+  report and the two times and is not tested: a join with the question answered settles it.
+- macOS also asked whether Kannu.app may accept incoming network connections, the firewall's
+  question, which stayed unanswered too. Whether a link between two apps on the Mac needs it
+  is not checked.
+- The share button was not pressed, so no picture was sent.
 
 After those runs the relay held events of seven kinds: 0, the profile; 3, the follow list;
 10002 and 10050, the relay lists; 30443, the KeyPackage; 1059, the wrapped invitation; and 445,
@@ -465,6 +484,10 @@ section gives for that day:
   milliseconds after Kannu asked for it, by the system log, so macOS put no permission question
   in between.
 - No link formed in that test, so no picture left the Mac.
+
+On 2026-12-10 the signed Mac app and the iPhone simulator's app joined a room on the test relay
+and formed no link either, for the reason [A test relay on the Mac](#a-test-relay-on-the-mac)
+gives, so the share was not tried.
 
 Not tested: whether the capture hands out pictures, a share stopped from the menu bar, the
 drawing of a screen in the app, the tap that fills the iPhone's display, landscape, the iPhone

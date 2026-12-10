@@ -186,6 +186,16 @@ and keeps the accounts it makes there apart from the app's normal ones. In a boo
 xcrun simctl launch booted app.kannu.ios -KannuTestRelay ws://127.0.0.1:7777
 ```
 
+The Mac app the same way. It opens a window:
+
+```bash
+open -n /Applications/Kannu.app --args -KannuTestRelay ws://127.0.0.1:7777
+```
+
+A voice room with the simulator's app needs macOS's microphone question for the simulator
+answered first. Left unanswered, the simulator's app is ended 10 seconds after it joins, which
+puts a crash report on the screen.
+
 The relay tests run on a simulator too, which gets its environment through `TEST_RUNNER_`:
 
 ```bash
