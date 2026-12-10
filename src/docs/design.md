@@ -399,6 +399,18 @@ Not checked: whether `relay.primal.net` took events that slowly from everyone or
 address, which the relay tests of the same day had sent new accounts from, and which network
 the iPhone was on.
 
+On 2026-12-10, over `relay.primal.net`:
+
+- Both relay tests passed on the Mac at 08:07, in 9 seconds, so the slow answers of 2026-12-08
+  were gone.
+- At 08:21 the signed Mac app, on its normal account, found the iPhone's join, 18 seconds old,
+  in a group's voice room and joined it twice, 41 seconds apart. MarmotKit answered
+  `published` to the first join. The iPhone sent no offer in the 39 and 40 seconds the Mac
+  waited, so no link formed and nothing was shared. The iPhone's log could not be fetched, and two
+  minutes later the Mac listed the phone as unavailable. Not checked: whether the phone had
+  locked or Kannu had left the front. Akira had been asked to keep the phone unlocked on the
+  chat.
+
 Not tested: the STUN server, two devices on different networks, a phone on mobile data, more
 than two devices with sound, and a call while the iPhone app is in the background. Not checked:
 which network each device was on in the test of 2026-12-07, and which addresses the link used.
