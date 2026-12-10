@@ -407,9 +407,16 @@ On 2026-12-10, over `relay.primal.net`:
   in a group's voice room and joined it twice, 41 seconds apart. MarmotKit answered
   `published` to the first join. The iPhone sent no offer in the 39 and 40 seconds the Mac
   waited, so no link formed and nothing was shared. The iPhone's log could not be fetched, and two
-  minutes later the Mac listed the phone as unavailable. Not checked: whether the phone had
-  locked or Kannu had left the front. Akira had been asked to keep the phone unlocked on the
-  chat.
+  minutes later the Mac listed the phone as unavailable. Akira had been asked to keep the
+  phone unlocked on the chat.
+- The phone's log, fetched later, has no line between its own join at 08:21:05 and 08:25:32,
+  when it left and joined again without having been started anew. Two seconds later it took
+  the Mac's two joins, 222 and 181 seconds old, and dropped them as too old. So the app ran no
+  code in between. That iOS had paused it with the phone locked is a reading of the log, not
+  tested: a room joined alone on a phone that is then locked on purpose settles it.
+- At 08:25:51 the Mac joined that room again. The phone's offer of 4380 bytes came within a
+  second, the Mac answered with 3816 bytes, and both ends were connected by 08:25:53.
+  [Screen sharing](#screen-sharing) has the share that followed.
 
 Not tested: the STUN server, two devices on different networks, a phone on mobile data, more
 than two devices with sound, and a call while the iPhone app is in the background. Not checked:
@@ -529,9 +536,17 @@ interface:
 
 Sound was not checked in either run: the Mac's output was muted and nobody listened.
 
+On 2026-12-10, from the signed Mac app to the iPhone XR, both on their normal accounts over
+`relay.primal.net`, in the room the voice room's section gives for that day:
+
+- The Mac shared Kannu's own window, 900 by 600 points. By the phone's log its screen came on
+  in the same second, 08:26:01, stayed on for the 43 seconds the still window was shared and
+  went off 3 seconds after the share was stopped.
+- What the phone drew was not captured: the session read the phone's log, not its display.
+  Which codec the two agreed on is not checked.
+
 Not tested: a share stopped from the menu bar, landscape, the iPhone staying awake, VP8, a
-share to more than one device, and an iPhone XR decoding a Mac's screen. No share has run
-between two real devices.
+share to more than one device, and two devices on different networks.
 
 ## The Linux app
 
