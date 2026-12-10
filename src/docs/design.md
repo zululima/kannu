@@ -542,8 +542,9 @@ On 2026-12-10, from the signed Mac app to the iPhone XR, both on their normal ac
 - The Mac shared Kannu's own window, 900 by 600 points. By the phone's log its screen came on
   in the same second, 08:26:01, stayed on for the 43 seconds the still window was shared and
   went off 3 seconds after the share was stopped.
-- What the phone drew was not captured: the session read the phone's log, not its display.
-  Which codec the two agreed on is not checked.
+- Akira saw the Mac's Kannu window on the phone: "Done, it showed", when asked whether it
+  showed. The session read the phone's log, not its display. Which codec the two agreed on is
+  not checked.
 
 Not tested: a share stopped from the menu bar, landscape, the iPhone staying awake, VP8, a
 share to more than one device, and two devices on different networks.
