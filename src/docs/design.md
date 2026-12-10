@@ -710,8 +710,8 @@ readers.
 
 Akira, 2026-12-10, in another session, about sending a file to a contact: "no i mean sending big
 files like gigabytes of worth like croc does". Then "b, iroh", when asked whether Kannu moves big
-files between two devices over iroh or over WebRTC as calls do. Nothing of it is built: Akira
-decided the way, and said nothing yet on when.
+files between two devices over iroh or over WebRTC as calls do. Nothing of it is built. It is
+built after the guest rooms, see [Order of work](#order-of-work).
 
 - One member sends a file of gigabytes to another member while both are online, as croc does.
 - The offer is a custom event in the group, so the group's encryption vouches for its sender:
@@ -801,6 +801,10 @@ planned no Windows app.
 
 Within a platform: chat first, then voice, then screen sharing, then the map.
 
+Sending big files is built after the guest rooms: Akira, 2026-12-10, in another session, "Yes,
+after guest rooms", when asked "Should Kannu build big file sending after the guest rooms?". The
+guest rooms are built once the Linux app has its voice room, see [Guest rooms](#guest-rooms).
+
 ## Round one
 
 A Swift app on Akira's Mac and iPhone XR (iOS 18):
@@ -833,9 +837,8 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
   Big files go another way, see [Big files](#big-files).
 - For big files: which iroh relay Kannu uses where two devices cannot reach each other
   directly, which could sit beside the Nostr relay Akira may host; Rust in each platform's
-  build, for the crate Claude proposes; where sending files comes in the order of work, which
-  Akira is being asked in the session that took the decision; and the speed on Kannu's own
-  devices, which nobody has measured.
+  build, for the crate Claude proposes; and the speed on Kannu's own devices, which nobody
+  has measured.
 - Whether the picker should offer the whole display. On 2026-12-10 it closed with the display
   chosen though nobody clicked, and pictures of the whole display stopped arriving for 42
   seconds, see [Screen sharing](#screen-sharing). Leaving `.singleDisplay` out of the picker's
