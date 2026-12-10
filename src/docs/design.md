@@ -165,6 +165,16 @@ minutes:
   is not checked.
 - The share button was not pressed, so no picture was sent.
 
+A second run the same day, with the same builds and the same steps, after Akira's yes to another
+10 minutes. macOS asked nothing this time: its microphone question had ended by itself 3 minutes
+after it came up, with an answer this session cannot read, and the firewall's list held
+Kannu.app as allowed.
+
+- Neither app was ended, which fits the reading above of the first run's abort.
+- The link was connected on the Mac half a second after its hello and on the simulator within a
+  second. The offer was 3983 bytes and the answer 3671.
+- [Screen sharing](#screen-sharing) has what the share showed.
+
 After those runs the relay held events of seven kinds: 0, the profile; 3, the follow list;
 10002 and 10050, the relay lists; 30443, the KeyPackage; 1059, the wrapped invitation; and 445,
 the group message. The first five are not encrypted, and every account publishes them when it
@@ -486,13 +496,30 @@ section gives for that day:
 - No link formed in that test, so no picture left the Mac.
 
 On 2026-12-10 the signed Mac app and the iPhone simulator's app joined a room on the test relay
-and formed no link either, for the reason [A test relay on the Mac](#a-test-relay-on-the-mac)
-gives, so the share was not tried.
+and formed no link, for the reason [A test relay on the Mac](#a-test-relay-on-the-mac) gives, so
+the share was not tried. In a second run the same day the two linked, and the Mac app shared
+twice. The session pressed the app's buttons and the picker's through the Mac's accessibility
+interface:
 
-Not tested: whether the capture hands out pictures, a share stopped from the menu bar, the
-drawing of a screen in the app, the tap that fills the iPhone's display, landscape, the iPhone
-staying awake, VP8, and an iPhone XR decoding a Mac's screen. The tests were not run on the
-iPhone simulator.
+- Kannu's own window, 900 by 600 points, chosen with the picker's button for that window. Its
+  picture was on the simulator 1.1 seconds after the share began, above the chat's messages,
+  with the pointer in it, and the row of the Mac's account showed the sharing mark. The window
+  did not change and its picture stayed on for the 29 seconds the share ran. A tap filled the
+  simulator's display with it and hid the status bar, and a tap closed it. The screen went off
+  within 4 seconds of the share's end.
+- Before that, the whole display, 1470 by 956 points, for 63 seconds. Nobody chose it by a click
+  the session sent: 8 seconds after the picker came up, while the session had only read it and
+  moved the pointer, the picker closed with the display chosen. What chose it is not known. A
+  key pressed on the Mac at that moment is a guess, and whether a key chooses the picker's
+  button for the display is not checked. The simulator's screen came on after 1.8 seconds, went
+  off 3 seconds later and came on again 42 seconds after that, until the share was stopped. Why
+  no picture arrived in those 42 seconds is not checked.
+
+Sound was not checked in either run: the Mac's output was muted and nobody listened.
+
+Not tested: a share stopped from the menu bar, landscape, the iPhone staying awake, VP8, a
+share to more than one device, and an iPhone XR decoding a Mac's screen. No share has run
+between two real devices.
 
 ## The Linux app
 
@@ -726,6 +753,10 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
   the accounts have to publish them elsewhere. It joins `defaultRelays` once the relay test
   passes on it alone, and under a name with a certificate the iPhone reaches it.
 - Where pictures and files go. With no media server named, a new group is text only [2].
+- Whether the picker should offer the whole display. On 2026-12-10 it closed with the display
+  chosen though nobody clicked, and pictures of the whole display stopped arriving for 42
+  seconds, see [Screen sharing](#screen-sharing). Leaving `.singleDisplay` out of the picker's
+  modes would leave windows and apps to choose from. Akira's call, not asked yet.
 - Whether the voice room's events and location updates should stay in each member's message
   database, where MarmotKit stores a custom event like a message. Every join leaves a join there,
   and an offer and an answer of about 1.3 kB each for every device already in the room. Not

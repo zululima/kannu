@@ -194,7 +194,9 @@ open -n /Applications/Kannu.app --args -KannuTestRelay ws://127.0.0.1:7777
 
 A voice room with the simulator's app needs macOS's microphone question for the simulator
 answered first. Left unanswered, the simulator's app is ended 10 seconds after it joins, which
-puts a crash report on the screen.
+puts a crash report on the screen. In a test that shares the screen, choose Kannu's own window
+with the picker's button for it right after the picker comes up: on 2026-12-10 the picker closed
+with the whole display chosen 8 seconds after it came up, though nobody clicked.
 
 The relay tests run on a simulator too, which gets its environment through `TEST_RUNNER_`:
 
