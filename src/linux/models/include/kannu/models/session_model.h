@@ -8,12 +8,14 @@
 #include <memory>
 #include <optional>
 
+#include "kannu/call_engine.h"
 #include "kannu/chat_service.h"
 #include "kannu/models/chat_list_model.h"
 #include "kannu/models/conversation_model.h"
 #include "kannu/models/group_models.h"
 #include "kannu/models/sign_in_model.h"
 #include "kannu/models/view_model.h"
+#include "kannu/models/voice_room_model.h"
 
 namespace kannu::models {
 
@@ -34,13 +36,17 @@ class SessionModel final : public ViewModel {
     // None once the account's relay lists and KeyPackage are published.
     Q_PROPERTY(KannuEnums::SetupState pendingSetup READ pendingSetup NOTIFY pendingSetupChanged)
     Q_PROPERTY(bool isWorking READ isWorking NOTIFY isWorkingChanged)
+    // The account's voice rooms, for as long as it is signed in. Null without an engine.
+    Q_PROPERTY(kannu::models::VoiceRoomModel* voiceRoom READ voiceRoom NOTIFY phaseChanged)
 
 public:
     using ServiceFactory = std::function<std::shared_ptr<ChatService>()>;
+    using EngineFactory = std::function<std::shared_ptr<CallEngine>()>;
 
+    // Without makeEngine the session has no voice room.
     explicit SessionModel(ServiceFactory makeService,
                           std::chrono::milliseconds setupPollInterval = std::chrono::seconds(1),
-                          QObject* parent = nullptr);
+                          EngineFactory makeEngine = {}, QObject* parent = nullptr);
     ~SessionModel() override;
 
     KannuEnums::Phase phase() const { return phase_; }
@@ -52,6 +58,7 @@ public:
     QString displayName() const;
     KannuEnums::SetupState pendingSetup() const { return pendingSetup_; }
     bool isWorking() const { return isWorking_; }
+    VoiceRoomModel* voiceRoom() const { return voiceRoom_; }
     const std::optional<Account>& account() const { return account_; }
     const std::shared_ptr<ChatService>& service() const { return service_; }
 
@@ -91,6 +98,8 @@ private:
     void work(Work body, Done done);
 
     ServiceFactory makeService_;
+    EngineFactory makeEngine_;
+    VoiceRoomModel* voiceRoom_ = nullptr;
     std::shared_ptr<ChatService> service_;
     bool isLoading_ = false;
     KannuEnums::Phase phase_ = KannuEnums::Phase::Loading;

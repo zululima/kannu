@@ -29,8 +29,9 @@ KannuEnums::SetupState setupState(AccountSetupState state) {
 }  // namespace
 
 SessionModel::SessionModel(ServiceFactory makeService,
-                           std::chrono::milliseconds setupPollInterval, QObject* parent)
-    : ViewModel(parent), makeService_(std::move(makeService)) {
+                           std::chrono::milliseconds setupPollInterval, EngineFactory makeEngine,
+                           QObject* parent)
+    : ViewModel(parent), makeService_(std::move(makeService)), makeEngine_(std::move(makeEngine)) {
     setupWatch_.setSingleShot(true);
     setupWatch_.setInterval(setupPollInterval);
     connect(&setupWatch_, &QTimer::timeout, this, &SessionModel::watchSetup);
@@ -172,6 +173,8 @@ void SessionModel::enter(const Account& account) {
         signIn_->deleteLater();
         signIn_ = nullptr;
     }
+    if (makeEngine_ && !voiceRoom_)
+        voiceRoom_ = new VoiceRoomModel(account, service_, makeEngine_(), this);
     setPhase(KannuEnums::Phase::Ready);
     watchSetup();
 }

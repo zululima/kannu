@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QVariantMap>
+
 #include <chrono>
 #include <memory>
 
@@ -18,6 +20,9 @@ class ChatListModel final : public ViewModel {
     Q_PROPERTY(bool isLoaded READ isLoaded NOTIFY isLoadedChanged)
     // The invitation being accepted or declined, empty when none is.
     Q_PROPERTY(QString answering READ answering NOTIFY answeringChanged)
+    // By chat id, {titleKind, titleName, titleMemberCount}, for a view that names a chat it does
+    // not list, such as the bar of the voice room the device is in.
+    Q_PROPERTY(QVariantMap titles READ titles NOTIFY titlesChanged)
 
 public:
     ChatListModel(Account account, std::shared_ptr<ChatService> service,
@@ -31,6 +36,7 @@ public:
     const ChatRows& invitationRows() const { return invitations_; }
     bool isLoaded() const { return isLoaded_; }
     QString answering() const { return answering_; }
+    QVariantMap titles() const { return titles_; }
 
     // Follows the account's chat list until the model goes away.
     Q_INVOKABLE void observe();
@@ -40,6 +46,7 @@ public:
 signals:
     void isLoadedChanged();
     void answeringChanged();
+    void titlesChanged();
 
 private:
     void install(const std::vector<Chat>& rows);
@@ -54,6 +61,7 @@ private:
     ChatRows invitations_;
     bool isLoaded_ = false;
     QString answering_;
+    QVariantMap titles_;
 };
 
 }  // namespace kannu::models

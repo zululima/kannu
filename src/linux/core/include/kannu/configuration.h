@@ -10,6 +10,8 @@ struct Configuration {
     // only after the relay test passed on it alone; src/docs/design.md lists the ones tried.
     static std::vector<std::string> defaultRelays();
     static std::vector<std::string> defaultDiscoveryRelays();
+    // Where a device in a voice room learns the address its router shows the internet.
+    static std::vector<std::string> defaultStunServers();
     // Changing it strands the keys of an existing install.
     static constexpr const char* keychainServiceName = "app.kannu";
 

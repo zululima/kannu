@@ -7,6 +7,7 @@
 #include "kannu/configuration.h"
 #include "kannu/kannu_client.h"
 #include "kannu/models/session_model.h"
+#include "kannu/webrtc_call_engine.h"
 
 Q_IMPORT_QML_PLUGIN(Kannu_ModelsPlugin)
 Q_IMPORT_QML_PLUGIN(Kannu_ViewsPlugin)
@@ -18,9 +19,9 @@ int main(int argc, char* argv[]) {
     QApplication::setApplicationName("Kannu");
     QApplication::setDesktopFileName("app.kannu");
 
-    kannu::models::SessionModel session([] {
-        return std::make_shared<kannu::KannuClient>(kannu::Configuration::standard());
-    });
+    kannu::models::SessionModel session(
+        [] { return std::make_shared<kannu::KannuClient>(kannu::Configuration::standard()); },
+        std::chrono::seconds(1), [] { return std::make_shared<kannu::WebRTCCallEngine>(); });
 
     QQmlApplicationEngine engine;
     QObject::connect(

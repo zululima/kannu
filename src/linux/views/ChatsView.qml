@@ -48,6 +48,38 @@ Page {
                 currentChatId: page.selectedChatId
                 onChatSelected: chatId => page.selectedChatId = chatId
             }
+
+            // The room this device is in, whichever chat is open.
+            footer: ToolBar {
+                id: roomBar
+
+                readonly property VoiceRoomModel voice: page.session.voiceRoom
+                readonly property string groupId: voice ? voice.joinedGroupId : ""
+                readonly property var title: page.list.titles[groupId]
+
+                position: ToolBar.Footer
+                visible: groupId !== ""
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 4
+                    anchors.rightMargin: 4
+
+                    ToolButton {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: roomBar.title
+                              ? Texts.title(roomBar.title.titleKind, roomBar.title.titleName,
+                                            roomBar.title.titleMemberCount)
+                              : qsTr("Voice room")
+                        icon.name: "call-start"
+                        onClicked: page.selectedChatId = roomBar.groupId
+                    }
+                    VoiceRoomControls {
+                        voice: roomBar.voice
+                    }
+                }
+            }
         }
 
         Item {
@@ -126,6 +158,10 @@ Page {
 
     ErrorDialog {
         model: page.list
+    }
+
+    ErrorDialog {
+        model: page.session.voiceRoom
     }
 
     Component.onCompleted: page.list.observe()

@@ -38,20 +38,26 @@ docs are given from the root.
     replaces them.
   - `scripts/`: `draw-icon.swift` draws the app icon, `sync-marmotkit.sh` moves to another
     MarmotKit release.
-- `src/linux/`: the C++ app for Linux on Qt 6, built with CMake. Chat is built: the library, the
-  view models and the views. The app builds but has not been started yet.
-  - `CMakeLists.txt`: the build. It downloads Marmot C into `src/linux/build/deps` and checks
-    the archive against the SHA-256 it names.
+- `src/linux/`: the C++ app for Linux on Qt 6, built with CMake. Chat and the voice room are
+  built: the library, the view models and the views. The app builds but has not been started yet.
+  - `CMakeLists.txt`: the build. It downloads Marmot C and WebRTC into `src/linux/build/deps` and
+    checks each archive against the SHA-256 it names.
+  - `webrtc/`: `libkannu_webrtc.so`, a CMake project of its own built with clang, which seals
+    WebRTC behind the C functions of `include/kannu_webrtc.h`; `src/` the engine and the silent
+    audio device the tests use.
   - `core/`: `kannu_core`, everything that is not a view. `include/kannu/` holds the models,
-    `ChatService` and `KannuClient`, the one class that calls Marmot C; `src/mapping.cpp` turns
-    Marmot C's records into the models; `tests/` the GoogleTest tests, `relay_tests.cpp` among
-    them.
+    `ChatService` and `KannuClient`, the one class that calls Marmot C, `CallEngine` and
+    `WebRTCCallEngine`, the one class that calls `libkannu_webrtc.so`, `CallSignal` and
+    `VoiceRoom` with the room's rules; `src/mapping.cpp` turns Marmot C's records into the models;
+    `testing/` the fake `ChatService` and the fake `CallEngine` that the tests and the pictures
+    use; `tests/` the GoogleTest tests, `relay_tests.cpp` among them.
   - `models/`: `kannu_models`, the QML module `Kannu.Models`, one QObject view model per screen
-    over `ChatService`, giving typed values only. `testing/` holds the fake `ChatService` the
-    tests and the pictures use; `tests/` the model tests and `view_shots.cpp`.
+    over `ChatService`, giving typed values only, `VoiceRoomModel` among them. `tests/` holds the
+    model tests and `view_shots.cpp`.
   - `views/`: `kannu_views`, the QML module `Kannu.Views`. `Texts.qml` holds the words for every
     typed value; `Main.qml` is the window.
-  - `app/`: `main.cpp` of the `kannu` executable, which wires in the real `KannuClient`.
+  - `app/`: `main.cpp` of the `kannu` executable, which wires in the real `KannuClient` and
+    `WebRTCCallEngine`.
 - `src/android/`: the Kotlin and Compose app. Not built yet.
 
 ## Building and testing the Apple app
@@ -283,15 +289,17 @@ docker stop kannu-test-relay
   The chat view skips every event kind it does not draw.
 - The voice room's event kinds, fields and rules, and the rules of screen sharing, are a spec in
   `src/docs/design.md` that Linux, Windows and Android implement too. Change it there first, then in
-  `CallSignal`, `VoiceRoomModel` and `WebRTCCallEngine`.
+  `CallSignal`, `VoiceRoomModel` and `WebRTCCallEngine`, and on Linux in `CallSignal`, `VoiceRoom`
+  and `webrtc/src/call_engine.cc`.
 - WebRTC is pinned in `src/apple/KannuCore/Package.swift` by version and checksum. To move it, take
   both from the `Package.swift` of the new release of `livekit/webrtc-xcframework`.
 
 ## Building and testing the Linux app
 
-It needs `cmake`, `ninja`, `gcc`, `gtest`, `qt6-base` and `qt6-declarative` from pacman, and on
-KDE Plasma `qqc2-desktop-style` for the desktop's own style. The commands run from the repository
-root. Configure once; the first time downloads Marmot C 0.21.0, 233 MB. Add
+It needs `cmake`, `ninja`, `gcc`, `clang`, `gtest`, `qt6-base` and `qt6-declarative` from
+pacman, and on KDE Plasma `qqc2-desktop-style` for the desktop's own style; clang builds only
+`libkannu_webrtc.so`. The commands run from the repository root. Configure once; the first time
+downloads Marmot C 0.21.0, 233 MB, and WebRTC, 156 MB, 520 MB of headers unpacked. Add
 `-DKANNU_BUILD_APP=OFF` to build the library and its tests without Qt:
 
 ```bash
@@ -311,8 +319,22 @@ keyring, microphone or network:
 ctest --test-dir src/linux/build
 ```
 
+The voice room's tests alone: its rules against the fake engine, its events, and real WebRTC
+engines linking inside the test process over loopback:
+
+```bash
+ctest --test-dir src/linux/build -R 'VoiceRoom|CallSignal|WebRTCCallEngine'
+```
+
+What the sealed WebRTC library exports, which is the `kannu_call_*` functions and nothing else:
+
+```bash
+nm -D --defined-only src/linux/build/kannu_webrtc/libkannu_webrtc.so
+```
+
 The relay test makes two throwaway accounts on the relays in `Configuration::defaultRelays()`,
-keeps their keys in memory and chats between them in a group. It runs only with
+keeps their keys in memory, chats between them in a group and links the two in the group's voice
+room, with engines that use the silent device and loopback addresses. It runs only with
 `KANNU_RELAY_TESTS=1`, and `KANNU_TEST_RELAYS` names other relays, separated by commas:
 
 ```bash
@@ -334,7 +356,8 @@ src/linux/build/kannu_view_shots src/linux/build/view-shots
 ```
 
 Start the app. It opens a window, keeps account keys in the desktop's keyring and its data under
-`~/.local/share/kannu/marmot`, so a session starts it only when asked to:
+`~/.local/share/kannu/marmot`, and a join of a voice room opens the microphone, so a session
+starts it only when asked to:
 
 ```bash
 src/linux/build/kannu
@@ -344,13 +367,22 @@ src/linux/build/kannu
   test that reached for the keyring would fail instead of touching it, and sets
   `QT_QPA_PLATFORM=offscreen` for the model tests. Every test passes `KannuClient` a
   `MemorySecretStore` as well.
+- Every test passes `WebRTCCallEngine` options with `audio` set to `silent`, `loopbackOnly` true
+  and `stunServers` empty, as `testOptions()` in `webrtc_call_engine_tests.cpp` does. With the
+  defaults a test opens the microphone and the speakers and tells a STUN server the machine's
+  address. A test of the room's rules uses the fake engine. The engine tests need the loopback
+  interface up: inside `unshare -rn` run `ip link set lo up` first.
 - The views hold no logic beyond bindings and calls into the view models, and every text a person
   reads goes through `qsTr`. Text other people wrote is shown with `textFormat: Text.PlainText`.
 - Marmot C is pinned in `src/linux/CMakeLists.txt` by version and checksum, both from its
   release. It moves together with MarmotKit, to the same MDK release.
 - `KannuClient::setLog` receives what Marmot answered each group event sent, each group's joins
   and state changes, and Marmot's faults. The relay test prints them.
-- WebRTC is not in the build yet. `src/docs/design.md`, under The Linux build, says how it links.
+- WebRTC is pinned in `src/linux/CMakeLists.txt` by LiveKit's release and the SHA-256 GitHub
+  lists for `webrtc-linux-x64-release.zip`. It links only into `libkannu_webrtc.so`, which hides
+  every symbol but its C functions, so WebRTC's libc++ never meets the system's libstdc++ that Qt
+  and the app use. Only C types cross `kannu_webrtc.h`. `src/docs/design.md`, under The Linux
+  build, says why.
 
 ## Rules
 

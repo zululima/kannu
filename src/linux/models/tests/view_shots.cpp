@@ -21,6 +21,7 @@
 #include <QThread>
 
 #include "eventually.h"
+#include "fake_call_engine.h"
 #include "fake_chat_service.h"
 #include "kannu/models/chat_list_model.h"
 #include "kannu/models/group_models.h"
@@ -184,13 +185,45 @@ void settle(int milliseconds = 400) {
     }
 }
 
-std::unique_ptr<SessionModel> session(std::shared_ptr<FakeChatService> service, Phase until) {
+std::unique_ptr<SessionModel> session(std::shared_ptr<FakeChatService> service, Phase until,
+                                      std::shared_ptr<test::FakeCallEngine> engine = nullptr) {
+    if (!engine) engine = std::make_shared<test::FakeCallEngine>();
     auto model = std::make_unique<SessionModel>([service] { return service; },
-                                                std::chrono::milliseconds(50));
+                                                std::chrono::milliseconds(50),
+                                                [engine] { return engine; });
     model->load();
     if (!eventually([&] { return model->phase() == until; }))
         std::fprintf(stderr, "the session never reached phase %d\n", int(until));
     return model;
+}
+
+// A voice room event from another device of the group, sent now.
+void voiceEvent(FakeChatService& service, const CallSignal& signal, const std::string& groupId,
+                const std::string& sender, const std::string& session) {
+    GroupMessage message;
+    message.id = sender + session;
+    message.senderId = sender;
+    message.kind = signal.kind();
+    message.content = signal.content(session);
+    message.sentAt = minutesAgo(0);
+    service.pushEvent(GroupEvent{sam().id, groupId, message});
+}
+
+// What the room calls its link to a device, from the offer it sent there.
+std::string linkTo(FakeChatService& service, const std::string& session) {
+    std::string link;
+    eventually([&] {
+        for (const auto& event : service.sentEvents()) {
+            auto parsed = CallSignal::parse(event.kind, event.content);
+            if (parsed && parsed->signal.type == CallSignal::Type::offer &&
+                parsed->signal.to.sessionId == session) {
+                link = parsed->signal.sdp.substr(std::string("offer:").size());
+                return true;
+            }
+        }
+        return false;
+    });
+    return link;
 }
 
 class Shots {
@@ -259,6 +292,37 @@ QQuickItem* findView(QQuickWindow& window, const char* type) {
     return nullptr;
 }
 
+void pick(QQuickWindow& window, const char* chatId) {
+    if (auto* view = findView(window, "ChatsView"))
+        view->setProperty("selectedChatId", chatId);
+    else
+        std::fprintf(stderr, "no ChatsView to pick a chat in\n");
+    settle();
+}
+
+// The hiking club's chats with the voice room's sample devices: Mia and Leo, and Sam's phone.
+struct VoiceSample {
+    VoiceSample() {
+        service->setAccounts({sam()});
+        service->setChats(chats());
+        service->setConversation("hiking", hiking());
+        Conversation family{{ChatTitle::Kind::named, "Family", 5}, 5, {}, false, true, true};
+        family.messages = {own("f1", "I'll bring the cake.", 26 * 60, Delivery::sent)};
+        service->setConversation("family", family);
+        for (const char* group : {"hiking", "family"})
+            service->setMembers({"5a3e", "mia", "leo"}, group);
+        model = session(service, Phase::Ready, engine);
+    }
+
+    std::shared_ptr<FakeChatService> service = std::make_shared<FakeChatService>();
+    std::shared_ptr<test::FakeCallEngine> engine = std::make_shared<test::FakeCallEngine>();
+    std::unique_ptr<SessionModel> model;
+};
+
+const char* const miaSession = "00000000000000b0";
+const char* const leoSession = "00000000000000c0";
+const char* const phoneSession = "00000000000000a9";
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -307,13 +371,64 @@ int main(int argc, char* argv[]) {
         service->setConversation("hiking", hiking());
         auto model = session(service, Phase::Ready);
         shots.window("chats", {{"session", QVariant::fromValue(model.get())}},
-                     [](QQuickWindow& window) {
-                         if (auto* view = findView(window, "ChatsView"))
-                             view->setProperty("selectedChatId", "hiking");
-                         else
-                             std::fprintf(stderr, "chats: no ChatsView to pick a chat in\n");
-                         settle();
-                     });
+                     [](QQuickWindow& window) { pick(window, "hiking"); });
+    }
+    {
+        // Outside the room, with Mia seen in it.
+        VoiceSample sample;
+        voiceEvent(*sample.service, CallSignal::join(), "hiking", "mia", miaSession);
+        eventually([&] { return !sample.model->voiceRoom()->seen().isEmpty(); });
+        shots.window("voice-room-join", {{"session", QVariant::fromValue(sample.model.get())}},
+                     [](QQuickWindow& window) { pick(window, "hiking"); });
+    }
+    {
+        // In the room, muted: Mia linked, Leo still linking, Sam's phone failed.
+        VoiceSample sample;
+        auto* voice = sample.model->voiceRoom();
+        voice->join("hiking");
+        eventually([&] { return voice->joinedGroupId() == "hiking"; });
+        voiceEvent(*sample.service, CallSignal::join(), "hiking", "mia", miaSession);
+        voiceEvent(*sample.service, CallSignal::join(), "hiking", "leo", leoSession);
+        voiceEvent(*sample.service, CallSignal::join(), "hiking", "5a3e", phoneSession);
+        sample.engine->report(CallLinkState::connected, linkTo(*sample.service, miaSession));
+        sample.engine->report(CallLinkState::failed, linkTo(*sample.service, phoneSession));
+        voice->setMuted(true);
+        eventually([&] { return voice->isMuted() && voice->participants()->count() == 3; });
+        shots.window("voice-room-joined", {{"session", QVariant::fromValue(sample.model.get())}},
+                     [](QQuickWindow& window) { pick(window, "hiking"); });
+    }
+    {
+        // In the family's room alone, looking at it.
+        VoiceSample sample;
+        auto* voice = sample.model->voiceRoom();
+        voice->join("family");
+        eventually([&] { return voice->joinedGroupId() == "family"; });
+        shots.window("voice-room-alone", {{"session", QVariant::fromValue(sample.model.get())}},
+                     [](QQuickWindow& window) { pick(window, "family"); });
+    }
+    {
+        // In the family's room, looking at the hiking club, whose room has Mia and Leo.
+        VoiceSample sample;
+        auto* voice = sample.model->voiceRoom();
+        voice->join("family");
+        eventually([&] { return voice->joinedGroupId() == "family"; });
+        voiceEvent(*sample.service, CallSignal::join(), "hiking", "mia", miaSession);
+        voiceEvent(*sample.service, CallSignal::join(), "hiking", "leo", leoSession);
+        eventually([&] { return voice->seen().value("hiking").toList().size() == 2; });
+        shots.window("voice-room-elsewhere",
+                     {{"session", QVariant::fromValue(sample.model.get())}},
+                     [](QQuickWindow& window) { pick(window, "hiking"); });
+    }
+    {
+        VoiceSample sample;
+        sample.engine->setStartFailure(Error(Error::Code::microphoneUnavailable, "no device"));
+        sample.model->voiceRoom()->join("hiking");
+        eventually([&] {
+            return sample.model->voiceRoom()->error() == KannuEnums::ErrorCode::MicrophoneUnavailable;
+        });
+        shots.window("voice-room-no-microphone",
+                     {{"session", QVariant::fromValue(sample.model.get())}},
+                     [](QQuickWindow& window) { pick(window, "hiking"); });
     }
     {
         auto service = std::make_shared<FakeChatService>();

@@ -284,6 +284,8 @@ public:
         invalidSecretKey,
         accountAlreadyOnDevice,
         notReady,
+        // The voice room found no device to record from.
+        microphoneUnavailable,
         // Marmot C's own description, for errors the app has no wording for.
         other,
     };

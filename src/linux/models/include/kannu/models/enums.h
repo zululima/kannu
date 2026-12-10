@@ -21,6 +21,7 @@ enum class ErrorCode {
     InvalidSecretKey,
     AccountAlreadyOnDevice,
     NotReady,
+    MicrophoneUnavailable,
     Other,
 };
 Q_ENUM_NS(ErrorCode)
@@ -60,6 +61,9 @@ Q_ENUM_NS(SignInProblem)
 
 enum class OtherDevices { None, NoneFound, Possible, Unknown };
 Q_ENUM_NS(OtherDevices)
+
+enum class LinkState { None, Connecting, Connected, Failed };
+Q_ENUM_NS(LinkState)
 
 enum class SignInCommand {
     Retry,

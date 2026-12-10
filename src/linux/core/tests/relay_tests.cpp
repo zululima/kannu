@@ -12,6 +12,8 @@
 #include <thread>
 
 #include "kannu/kannu_client.h"
+#include "kannu/voice_room.h"
+#include "kannu/webrtc_call_engine.h"
 #include "memory_secret_store.h"
 #include "nsec.h"
 #include "temporary_folder.h"
@@ -137,6 +139,86 @@ void published(const StageLog& log, KannuClient& client, const Account& account,
     } catch (const TimedOut&) {
         throw TimedOut(name + "'s account is published; it stayed " + names[int(last)]);
     }
+}
+
+// Both accounts join the group's voice room. The signalling goes through the group over the
+// relays; the engines run without an audio device and link over loopback, as both are in this
+// process.
+void voiceRoom(KannuClient& alice, KannuClient& bob, const Account& aliceAccount,
+               const Account& bobAccount, const std::string& groupId, const StageLog& log) {
+    Collected ownEvents;
+    auto ownFeed = alice.groupEvents([&](const GroupEvent& event) { ownEvents.add(event); });
+
+    WebRTCCallEngine::Options options;
+    options.stunServers = {};
+    options.audio = WebRTCCallEngine::Options::Audio::silent;
+    options.loopbackOnly = true;
+    auto aliceEngine = std::make_shared<WebRTCCallEngine>(options);
+    auto bobEngine = std::make_shared<WebRTCCallEngine>(options);
+    // The rooms follow the clients' event streams, which KannuClient shares; they hold no
+    // ownership of the clients.
+    std::shared_ptr<ChatService> aliceService(&alice, [](ChatService*) {});
+    std::shared_ptr<ChatService> bobService(&bob, [](ChatService*) {});
+    VoiceRoom aliceRoom(aliceAccount, aliceService, aliceEngine);
+    VoiceRoom bobRoom(bobAccount, bobService, bobEngine);
+    aliceRoom.setLog([&](const std::string& line) { log.stage("Alice's room: " + line); });
+    bobRoom.setLog([&](const std::string& line) { log.stage("Bob's room: " + line); });
+
+    aliceRoom.join(groupId);
+    EXPECT_EQ(aliceRoom.state().joinedGroupId, std::optional<std::string>(groupId));
+    waitUntil("Bob's device sees Alice in the voice room", [&] {
+        const auto seen = bobRoom.state().seen;
+        auto found = seen.find(groupId);
+        return found != seen.end() && found->second.size() == 1 &&
+               found->second.front().id.accountId == aliceAccount.id;
+    });
+    log.stage("Alice joined the voice room and Bob's device saw it");
+
+    bobRoom.join(groupId);
+    EXPECT_EQ(bobRoom.state().joinedGroupId, std::optional<std::string>(groupId));
+    log.stage("Bob joined the voice room");
+    auto links = [](VoiceRoom& room) {
+        std::vector<std::optional<CallLinkState>> states;
+        for (const auto& participant : room.state().participants) states.push_back(participant.link);
+        return states;
+    };
+    const std::vector<std::optional<CallLinkState>> connected{CallLinkState::connected};
+    waitUntil("both devices report the link connected",
+              [&] { return links(aliceRoom) == connected && links(bobRoom) == connected; });
+    log.stage("offer and answer crossed the relays and both devices report the link connected");
+    ASSERT_EQ(aliceRoom.state().participants.size(), 1u);
+    ASSERT_EQ(bobRoom.state().participants.size(), 1u);
+    EXPECT_EQ(aliceRoom.state().participants.front().id.accountId, bobAccount.id);
+    EXPECT_EQ(bobRoom.state().participants.front().id.accountId, aliceAccount.id);
+    EXPECT_FALSE(aliceRoom.state().participants.front().name.value_or("").empty());
+
+    ASSERT_EQ(aliceEngine->openLinks().size(), 1u);
+    ASSERT_EQ(bobEngine->openLinks().size(), 1u);
+    const std::string aliceLink = aliceEngine->openLinks().front();
+    const std::string bobLink = bobEngine->openLinks().front();
+    auto received = [](WebRTCCallEngine& engine, const std::string& link) {
+        auto counters = engine.audioCounters(link);
+        return counters ? counters->packetsReceived : 0;
+    };
+    waitUntil("audio packets arrive at both devices", [&] {
+        return received(*aliceEngine, aliceLink) > 20 && received(*bobEngine, bobLink) > 20;
+    });
+    log.stage("audio packets arrive at both devices");
+    bool echoed = false;
+    for (const auto& event : ownEvents.values()) {
+        const auto* message = std::get_if<GroupMessage>(&event.payload);
+        if (message && message->kind == CallSignal::joinKind &&
+            message->senderId == aliceAccount.id)
+            echoed = true;
+    }
+    log.stage(std::string("Marmot handed Alice's device its own join back: ") +
+              (echoed ? "true" : "false"));
+
+    bobRoom.leave();
+    waitUntil("Alice's device sees Bob leave",
+              [&] { return aliceRoom.state().participants.empty(); });
+    log.stage("Bob left and Alice's device dropped the link");
+    aliceRoom.leave();
 }
 
 bool reads(const std::optional<Conversation>& view, const std::string& text,
@@ -280,6 +362,14 @@ TEST(RelayIntegration, twoAccountsChatInAGroup) {
     for (const auto& member : bob.members(groupId, bobAccount)) memberIds.insert(member.id);
     EXPECT_EQ(memberIds, (std::set<std::string>{aliceAccount.id, bobAccount.id}));
     log.stage("Bob's device lists both accounts as members");
+
+    voiceRoom(alice, bob, aliceAccount, bobAccount, groupId, log);
+    view = bobView.get();
+    ASSERT_TRUE(view);
+    for (const auto& message : view->messages) {
+        const auto* shown = textOf(message.content);
+        EXPECT_FALSE(shown && shown->find("\"session\"") != std::string::npos);
+    }
 
     aliceFeed.reset();
     bobFeed.reset();

@@ -17,10 +17,38 @@ QtObject {
             return qsTr("This key is already on this device.")
         case Kannu.ErrorCode.NotReady:
             return qsTr("Kannu is still catching up. Try again in a moment.")
+        case Kannu.ErrorCode.MicrophoneUnavailable:
+            return qsTr("Kannu found no microphone. Connect one, then join again.")
         case Kannu.ErrorCode.Other:
             return qsTr("Something went wrong: %1").arg(detail)
         }
         return ""
+    }
+
+    function link(state) {
+        switch (state) {
+        case Kannu.LinkState.Connecting:
+            return qsTr("Connecting")
+        case Kannu.LinkState.Connected:
+            return qsTr("Connected")
+        case Kannu.LinkState.Failed:
+            return qsTr("Could not connect")
+        }
+        return ""
+    }
+
+    function participant(name, isOwnAccount) {
+        if (isOwnAccount) return qsTr("You, on another device")
+        return name || qsTr("A member")
+    }
+
+    // Who a device saw in a room it is not in: a list of {name, isOwnAccount}.
+    function inTheRoom(seen) {
+        const names = seen.map(each => participant(each.name, each.isOwnAccount))
+        const listed = names.length < 2
+                       ? names.join("")
+                       : qsTr("%1 and %2").arg(names.slice(0, -1).join(", ")).arg(names[names.length - 1])
+        return qsTr("In the room: %1").arg(listed)
     }
 
     function title(kind, name, memberCount) {

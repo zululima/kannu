@@ -1,0 +1,4 @@
+{
+  global: kannu_call_*;
+  local: *;
+};

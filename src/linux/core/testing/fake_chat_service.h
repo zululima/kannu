@@ -9,8 +9,25 @@
 #include <vector>
 
 #include "kannu/chat_service.h"
+#include "kannu/listeners.h"
 
 namespace kannu::test {
+
+class FakeChatService;
+
+// A group in memory: what one account's service sends reaches every account's event stream, the
+// sender's own too, as a relay would deliver it.
+class FakeGroupHub {
+public:
+    void add(const std::shared_ptr<FakeChatService>& service, const std::string& accountId);
+    void carry(std::uint64_t kind, const std::string& content, const std::string& groupId,
+               const std::string& senderId);
+
+private:
+    std::mutex mutex_;
+    std::vector<std::pair<std::string, std::weak_ptr<FakeChatService>>> services_;
+    int nextId_ = 0;
+};
 
 // A chat backend that answers from memory and records what it was asked. The view models call
 // it from the thread pool, so every member takes the lock. Made with std::make_shared only: a
@@ -21,6 +38,12 @@ public:
     struct CreatedGroup {
         std::string name;
         std::vector<Member> members;
+    };
+
+    struct SentEvent {
+        std::uint64_t kind = 0;
+        std::string content;
+        std::string groupId;
     };
 
     void setAccounts(std::vector<Account> accounts);
@@ -38,6 +61,15 @@ public:
     void pushChats(const std::vector<Chat>& chats);
     void pushConversation(const Conversation& conversation);
     void pushSignIn(const SignInProgress& progress);
+    // Names in lower case; each member's display name is its name capitalised.
+    void setMembers(const std::vector<std::string>& names, const std::string& groupId);
+    void setHub(std::shared_ptr<FakeGroupHub> hub);
+    // Fails sendGroupEvent alone.
+    void setSendFailure(std::optional<Error> failure);
+    // Hands the event to every group event handler, on the calling thread.
+    void pushEvent(const GroupEvent& event);
+    int openEventFeeds();
+    std::vector<SentEvent> sentEvents();
 
     int openChatFeeds();
     int openConversationFeeds();
@@ -132,6 +164,11 @@ private:
     std::vector<CreatedGroup> createdGroups_;
     std::vector<std::vector<Member>> invited_;
     int restoredConnectivity_ = 0;
+    std::map<std::string, std::vector<GroupMember>> groupMembers_;
+    std::vector<SentEvent> sentEvents_;
+    std::shared_ptr<FakeGroupHub> hub_;
+    std::optional<Error> sendFailure_;
+    std::shared_ptr<Listeners<GroupEvent>> eventFeeds_ = std::make_shared<Listeners<GroupEvent>>();
 };
 
 Account testAccount(const std::string& name);

@@ -456,6 +456,12 @@ share, and a device outside the room does not learn of one.
   off when none has arrived for 3 seconds or the link closes.
 - A link whose offer has no video section carries no screen. No build has been released, so no
   such offer exists outside this repository's history.
+- A device that can neither share nor show a screen yet, as the Linux app of 2026-12-10, keeps the
+  section all the same: it offers it and answers it open both ways, with the codecs the Mac
+  offers, sends nothing on it, and shows nothing that arrives on it. Claude, 2026-12-10: so every
+  offer still has the section, as the first rule says, the Mac's link to such a device stays a
+  link like any other, and the device shows a share as soon as it can draw one, with no change to
+  what it sends. The cost: a device that shares sends its pictures to one that drops them.
 - The video codec is the one the two devices' WebRTC agrees on.
 - Any number of devices in a room can share at once. Which screen a device shows is its own
   choice.
@@ -564,7 +570,8 @@ share to more than one device, and two devices on different networks.
 
 Started on 2026-12-08 with its library, `kannu_core` under `src/linux/`, which chats through
 Marmot C. Since 2026-12-09 it has view models, QML views and an app target, which is built but has
-not been started. The plan below is Claude's of 2026-12-08, written on the Mac. The
+not been started. Since 2026-12-10 it has the voice room, on WebRTC, tested between engines in one
+process and between two accounts over a relay, not yet with the Mac. The plan below is Claude's of 2026-12-08, written on the Mac. The
 column Checked holds what a session on Akira's CachyOS desktop found the same evening, by the
 command, file or source it names. The desktop runs KDE Plasma 6.8.4 (`plasmashell --version`).
 
@@ -576,17 +583,18 @@ command, file or source it names. The desktop runs KDE Plasma 6.8.4 (`plasmashel
 | Folder | `src/linux/`, built with CMake: a library with everything that is not a view, and the app with the QML views, as `KannuCore` and `Kannu` are on the Mac | The library, the view models and the app with its views are built, see [The Linux build](#the-linux-build). The app has not been started: started for real it opens a window and reaches the keyring |
 | Marmot | Marmot C from the MDK release the Apple app's MarmotKit comes from, linked as `libmarmot_c`. One class talks to it, behind an interface, as `KannuClient` does behind `ChatService` | Release `marmotc-v0.21.0` holds `marmot-c-linux-x86_64-0.21.0.zip`, 233 MB, and its `.sha256`, which matched [15]. It and `marmotkit-v0.21.0` are tags of one MDK commit, `abf100f10`, so both apps run one runtime. The archive holds `libmarmot_c.so` (111 MB, no SONAME, its newest glibc symbol version 2.39), `libmarmot_c.a` (687 MB), `marmot.h`, a pkg-config file, the guide [3] and API references for C and for the Swift and Kotlin bindings. Every MarmotKit call of `KannuClient.swift` has a C counterpart, see [Marmot C against MarmotKit](#marmot-c-against-marmotkit) |
 | WebRTC | Google's WebRTC as LiveKit builds it for Linux, the build the Apple app uses for Mac and iPhone. One class uses it, behind an interface, as `WebRTCCallEngine` does behind `CallEngine` | `webrtc-linux-x64-release.zip` of LiveKit's release `webrtc-a6e4448`, 156 MB, with the SHA-256 GitHub lists for it [16]. It is WebRTC M150: the build script syncs the `m150_release` branch of `webrtc-sdk/webrtc` [17], and the release is named for that branch's head when it was made, commit `a6e44487fb` of 2026-12-01. The Apple app's 150.7871.10 is commit `45da21b2e4` of the same branch [18], two commits later; one of the two turns on post-quantum key exchange in DTLS, X25519MLKEM768, by default [19], so the Mac offers it and Linux does not. Not checked: that the two link, which DTLS should allow by falling back to a group both have. The archive holds `lib/libwebrtc.a` (86 MB), 53047 files of headers (520 MB, 52162 of them `.h`), `args.gn`, two ninja files and `LICENSE.md`. It is built with Chromium's own libc++ (`use_custom_libcxx = true`, namespace `std::__Cr`), whose compiled code is inside `libwebrtc.a` and whose headers ship beside it [20]. A program that makes a PeerConnectionFactory with WebRTC's dummy audio device, a PeerConnection and an offer compiles with clang 23 against those headers and links, alone and with Qt 6, see [The Linux build](#the-linux-build) |
-| Sound | The microphone and the speakers through WebRTC's own audio device code | PipeWire: pacman `pipewire 1:1.6.12-1`, `pipewire-pulse 1:1.6.12-1`, `wireplumber 0.5.19-1`, no `pulseaudio`; `pactl info` names the server "PulseAudio (on PipeWire 1.6.12)". `libwebrtc.a` holds WebRTC's PulseAudio and ALSA devices, which load `libpulse.so.0` or `libasound.so.2` when they start, and `libpulse 17.0` is installed. Not checked: that a call's sound works, which needs the microphone |
+| Sound | The microphone and the speakers through WebRTC's own audio device code | 2026-12-10: the app's engine uses WebRTC's Linux audio device; the tests use a silent device of Kannu's own, see [The Linux build](#the-linux-build). PipeWire: pacman `pipewire 1:1.6.12-1`, `pipewire-pulse 1:1.6.12-1`, `wireplumber 0.5.19-1`, no `pulseaudio`; `pactl info` names the server "PulseAudio (on PipeWire 1.6.12)". `libwebrtc.a` holds WebRTC's PulseAudio and ALSA devices, which load `libpulse.so.0` or `libasound.so.2` when they start, and `libpulse 17.0` is installed. Not checked: that a call's sound works, which needs the microphone |
 | Screen capture | The desktop portal's screen cast, which shows the system's own picker and hands over a PipeWire stream, so Kannu lists no windows itself, as on the Mac | pacman: `xdg-desktop-portal 1.22.1-2`, `xdg-desktop-portal-kde 6.8.4-1`, running as the user services `xdg-desktop-portal` and `plasma-xdg-desktop-portal-kde`. The KDE backend serves ScreenCast, and the portal reports ScreenCast version 6 with monitor, window and virtual sources (`busctl --user get-property`, `AvailableSourceTypes` 7). WebRTC is built with `rtc_use_pipewire = true` and loads `libpipewire-0.3.so.0` at run time; `libpipewire 1:1.6.12-1` is installed. Not tried: a screen cast, which brings up the picker |
 | Keys | The desktop's keyring, never a file of Kannu's own | Marmot C keeps account keys in the Secret Service over D-Bus, through `zbus-secret-service-keyring-store` [21], under the deployment's keychain service, unless the app passes a store of its own. Here KWallet's `ksecretd` owns `org.freedesktop.secrets` on the session bus (`busctl --user list`). Marmot C keeps no other key there: each database key is derived from the account's secret and a salt of that database [22]. Not tried: a key in the Secret Service; the tests leave it untouched |
 | Texts | Written in the QML views and marked for translation there. The library returns typed values, never sentences | The library and the view models return typed values. The views hold every text, in English through `qsTr`, and `views/Texts.qml` turns the typed values into words, as `Texts.swift` does on the Mac. No translation exists yet |
-| Tests | Of the library alone: no window, no keyring, no microphone, no picker and no network, as on the Mac. The relay tests run only when asked for | Built for the library and, since 2026-12-09, for the view models over a fake `ChatService` under `QT_QPA_PLATFORM=offscreen`, see [What the Linux tests showed](#what-the-linux-tests-showed) |
+| Tests | Of the library alone: no window, no keyring, no microphone, no picker and no network, as on the Mac. The relay tests run only when asked for | Built for the library and, since 2026-12-09, for the view models over a fake `ChatService` under `QT_QPA_PLATFORM=offscreen`. Since 2026-12-10 for the voice room too, with real WebRTC engines that use the silent device and loopback addresses, see [What the Linux tests showed](#what-the-linux-tests-showed) |
 
 The order within the app is the one for every platform: chat first, then the voice room, then
 screen sharing, then the map. The first step before any view: a test in which two accounts made
 through Marmot C chat in a group over the relay, as `RelayIntegrationTests` does on the Mac, and
 one in which an account made by the Linux library chats with the Mac app. The first is built, the
-second is not.
+second is not. The same holds for the voice room: two Linux accounts link over the relay, a Linux
+device and the Mac have not.
 
 The voice room and screen sharing follow the rules in [The voice room](#the-voice-room) and
 [Screen sharing](#screen-sharing). Where a rule there turns out to say too little for a second
@@ -594,7 +602,7 @@ implementation, the rule is made clearer there first.
 
 ### The Linux build
 
-All rows: Claude, 2026-12-08, apart from those that name 2026-12-09.
+All rows: Claude, 2026-12-08, apart from those that name 2026-12-09 or 2026-12-10.
 
 | Part | Decision | Why |
 | --- | --- | --- |
@@ -617,6 +625,16 @@ All rows: Claude, 2026-12-08, apart from those that name 2026-12-09.
 | App | 2026-12-09: the executable `kannu`, `app/main.cpp`, which hands `SessionModel` a `KannuClient` over `Configuration::standard()`. Built, never started in the session that made it | Started for real it opens a window and reaches the keyring |
 | Pictures of the views | 2026-12-09: `kannu_view_shots`, which loads each screen over the fake service with sample data under the offscreen platform and Qt's software renderer and saves a PNG of it. It sets `org.kde.desktop` itself unless `QT_QUICK_CONTROLS_STYLE` names another, and the Breeze icons | The offscreen platform loads no platform theme, so nothing else would pick the style the app gets on Plasma |
 | WebRTC | Behind one shared library of Kannu's own that exports C functions only. It is built with clang against WebRTC's libc++, with every symbol of `libwebrtc.a` hidden (`-Wl,--exclude-libs,ALL`). Qt, `kannu_core` and the app use the system's libstdc++ | Two standard libraries meet in one program. Linked straight into a Qt program, WebRTC's `operator new` and `operator delete` became the program's, for Qt too (`nm -D` showed `_Znwm` and `_ZdlPv` exported). Sealed, the library exported one symbol. LiveKit's build script calls the libc++ an ABI contract: libstdc++ lays out `std::span` differently [20] |
+| The sealed library | 2026-12-10: `libkannu_webrtc.so` from `src/linux/webrtc/`, a CMake project of its own that the main build runs through `ExternalProject` with clang, so `kannu_core` and the app stay on GCC. CMake downloads the archive into `src/linux/build/deps` and checks its SHA-256. The library links with `-nostdlib++`, a version script that exports `kannu_call_*` alone, `-z defs` and `--gc-sections`. Its C API in `kannu_webrtc.h`: an engine with options, start, stop, mute, offer, answer, accept, close and audio counters per link, link states through a callback, and strings the caller frees with `kannu_call_string_free` | One CMake project has one C++ compiler. Only C types cross the boundary, so no `std::string` of one library reaches the other. `-z defs` makes a symbol the library lacks a link error instead of a fault at run time |
+| Call engine | 2026-12-10: `CallEngine` in `kannu_core`, the interface the room uses, and `WebRTCCallEngine` over the C API, as `CallEngine` and `WebRTCCallEngine` are on the Mac. Options: STUN servers, sound from the devices or silent, loopback addresses only, and how long a description waits for candidates | The room's rules are tested against a fake engine, as on the Mac |
+| Silent sound | 2026-12-10: with silent sound the engine uses an audio device of Kannu's own that hands WebRTC 10 ms of silence at 48 kHz every 10 ms and drops what it is given to play. WebRTC's audio processing runs only with the real devices | WebRTC's `AudioDeviceModuleDefault`, the base of its dummy device, does nothing in each of its methods (its header), so no audio packet would leave a test's link and the tests could not count them as the Mac's do. Echo cancellation and noise suppression act on a microphone, which a test never opens |
+| Microphone | 2026-12-10: starting the engine with the devices fails with `microphoneUnavailable` when WebRTC finds no device to record from, and the room is not joined. The view says so | As on the Mac, nobody sits in a room unheard without knowing. Linux asks no permission, so the one case is a missing device. Not checked on a machine without a microphone |
+| Candidates | 2026-12-10: as on the Mac: UDP only, gathered once, and a description goes out when gathering is done or after 2 seconds. The STUN server is `Configuration::defaultStunServers()`, Cloudflare's, as the Mac's. With loopback only, the engine gathers on the loopback interface and keeps only candidates on 127.0.0.1 or ::1 in its descriptions; the tests also pass no STUN server | Two platforms that gather alike link alike. The tests stay off the network |
+| Video section | 2026-12-10: every offer has a video section open both ways with H.264 first, then VP8 and their rtx, red and ulpfec entries, as the Mac's; the answer keeps it. The engine sends nothing on it and draws nothing from it, see [Screen sharing](#screen-sharing) | The rule there for a device that draws no screen yet |
+| Events and rules | 2026-12-10: `CallSignal` writes and reads the four events of [Events](#events) as the Swift `CallSignal` does, with sorted keys. `VoiceRoom` holds the rules of [Rules](#rules), as `VoiceRoomModel` does on the Mac, without the screen. A small JSON reader and writer of its own, `core/src/json.cpp`, strict to RFC 8259 and at most 32 levels deep, reads the events | `kannu_core` had no JSON library, and the events are small. A reader that refuses what Swift's `JSONDecoder` refuses keeps the two platforms' rules alike |
+| Threads in the room | 2026-12-10: one lock guards the room's state. Calls into the engine and the service, which block, run on threads of the room's own, and so do the 30-second timers; the room's destructor leaves the room and waits for them all. Ending a subscription of the client, the engine or the room waits for a handler of it that runs (`kannu/listeners.h`) | So no handler runs on a room that is gone. `KannuClient`'s event subscription did not wait before |
+| The room in the app | 2026-12-10: `VoiceRoomModel` in `kannu_models`, one per account, which `SessionModel` makes when it is given an engine factory; the app gives it `WebRTCCallEngine` with its defaults. The bar of the voice room is above a group's messages and, while the device is in a room, below the chat list with the room's chat, mute and leave, as `VoiceRoomView.swift` and `ChatsView.swift` have it. There is no share button | A call goes on while another chat is open, as on the Mac |
+| Test doubles | 2026-12-10: the fake `ChatService` moved to `core/testing/`, the library `kannu_testing`, with group members, group events and a hub that hands one account's events to every account's fake; beside it a fake `CallEngine` | The room's tests in `kannu_core` need them, and the model tests and the pictures keep using them |
 | Video codecs | The app builds its own codec factories from WebRTC's template headers: H.264 through OpenH264 and FFmpeg, and VP8 | `libwebrtc.a` has neither `EnableMediaWithDefaults` nor built-in video factories: the probe's first link failed on the former |
 | Tests | GoogleTest, run by ctest | On the desktop already, and ctest runs each test in a process of its own |
 
@@ -709,12 +727,54 @@ On 2026-12-09, on the same desktop.
   found: under Union the selected chat has no highlight, and buttons and the message field have
   no frame. qmllint reports nothing on the views.
 
+On 2026-12-10, on the same desktop.
+
+- `libkannu_webrtc.so`, 17 MB, exports the 11 functions `kannu_call_*` and nothing else
+  (`nm -D --defined-only`). Of the C++ runtime it imports only glibc's `__cxa_atexit` and
+  `__cxa_finalize`, and it needs `libX11`, `libm`, `libgcc_s` and `libc`, no `libstdc++`
+  (`readelf -d`). The app `kannu` imports `_Znwm` and `_ZdlPvm` from `libstdc++`, and with
+  `LD_DEBUG=bindings` the tests' own code, `libQt6Core`, `libQt6Qml` and `libQt6Network` bind
+  `_Znwm` to `/usr/lib/libstdc++.so.6`.
+- ctest runs 92 tests in 3.3 seconds: 50 of `kannu_core`'s client, configuration, mapping,
+  room and event tests, 7 of the WebRTC engine, the 2 relay tests, skipped unless asked for, and 33 of the view
+  models. All pass, five runs of the 26 room, event and engine tests in a row too. In a namespace
+  with no network (`unshare -rn`) they pass once its loopback interface is up; with it down, as
+  `unshare -rn` leaves it, the engine tests fail, as two engines then have no address to link on.
+- Two engines in one process linked over loopback: the offer was 4610 bytes with 2 candidates,
+  the answer 4443 bytes, both carried a certificate fingerprint, and each side received 22 audio
+  packets within 0.6 seconds. The process loaded neither `libpulse`, `libasound`, `libpipewire`
+  nor `libjack` (`/proc/self/maps`). With one digit of the fingerprint changed, in the answer and
+  again in the offer, the deceived side's link failed after 50 and 0 milliseconds, never reported
+  connected, and no audio packet arrived at either side.
+- Every offer and answer carried the video section open both ways, its codecs in the order H.264
+  (six profiles), VP8 and red, each followed by its rtx, then ulpfec, within the 32768-byte limit. An offer cut to
+  its audio section was answered with audio alone.
+- Three rooms over real engines and the fake group's hub, joined at the same moment so that
+  offers crossed, each ended linked to both others within 0.2 seconds, and after one left the
+  other two kept their link.
+- The relay tests, run once at 09:22 EET over `relay.primal.net`, both passed in 9.0 seconds. In
+  the chat test, 5.33 seconds, the voice room part followed: Alice joined, Bob's device saw her in
+  the room, Bob joined, Alice's offer (5063 bytes) and Bob's answer (4891 bytes) crossed the relay
+  and both reported the link connected within the same second, audio packets arrived at both, and
+  Bob's leave reached Alice and dropped the link. Marmot did not hand Alice's device its own join
+  back. The sign-in test took 3.68 seconds, as on 2026-12-09.
+- `kannu_view_shots` drew 14 screens, 5 of them the voice room's: outside the room with a member
+  in it, in it muted with one link connected, one connecting and one that could not connect, in
+  it alone, in another chat's room, and the error of a missing microphone. Fixed after looking at
+  them: the link states near black, from a palette the style does not fill, and 15 pixels of
+  empty bar under the Join button, the desktop style's least height for a tool bar. qmllint
+  reports nothing on the views.
+
 Not built: a narrow layout, translations, packaging and how an installed app finds
-`libmarmot_c.so`, the loopback relays that the Mac's relay tests and debug builds allow since 2026-12-09, the voice room,
-screen sharing, the map, and the test in which an account of the Linux library chats with the Mac
-app. Not checked: the app started for real, with a window, the keyring and the relays; the
-dialogs opened inside the window, whose views the pictures show alone; keyboard use and screen
-readers.
+`libmarmot_c.so` and `libkannu_webrtc.so`, the loopback relays that the Mac's relay tests and
+debug builds allow since 2026-12-09, sharing this device's screen and showing a shared one, the
+map, a choice of microphone and speaker, the voice room's log in the app, the test in which an
+account of the Linux library chats with the Mac app, and the one in which a Linux device and the
+Mac link in a voice room. Not checked: the app started for real, with a window, the keyring, the
+relays, the microphone and the speakers; that the link to the Mac works with its DTLS key
+exchange, see the WebRTC row above; whether WebRTC decodes pictures that arrive on the video
+section with nothing to draw them; the dialogs opened inside the window, whose views the pictures
+show alone; keyboard use and screen readers.
 
 ## Big files
 

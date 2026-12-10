@@ -37,14 +37,68 @@ set_target_properties(marmot_c PROPERTIES
   IMPORTED_NO_SONAME TRUE
   INTERFACE_INCLUDE_DIRECTORIES "${KANNU_MARMOT_C_DIR}/include")
 
+# LiveKit's build of WebRTC M150 for Linux, pinned by the checksum GitHub lists for the archive.
+# The Apple app's build of the same branch is pinned in src/apple/KannuCore/Package.swift.
+set(KANNU_WEBRTC_RELEASE webrtc-a6e4448)
+set(KANNU_WEBRTC_SHA256 f132b5744dc5b3d0a4a5cf5e06b8331a0a71fc955e73901cacb9f0ca027031fa)
+set(_webrtc_name "webrtc-linux-x64-release.zip")
+set(_webrtc_zip "${KANNU_DEPS_DIR}/${_webrtc_name}")
+set(KANNU_WEBRTC_DIR "${KANNU_DEPS_DIR}/webrtc/linux-x64-release")
+if(NOT EXISTS "${KANNU_WEBRTC_DIR}/lib/libwebrtc.a")
+  message(STATUS "Downloading ${_webrtc_name}, 156 MB")
+  file(DOWNLOAD
+    "https://github.com/livekit/rust-sdks/releases/download/${KANNU_WEBRTC_RELEASE}/${_webrtc_name}"
+    "${_webrtc_zip}" EXPECTED_HASH SHA256=${KANNU_WEBRTC_SHA256} STATUS _status)
+  list(GET _status 0 _code)
+  if(NOT _code EQUAL 0)
+    message(FATAL_ERROR "Downloading WebRTC failed: ${_status}")
+  endif()
+  file(ARCHIVE_EXTRACT INPUT "${_webrtc_zip}" DESTINATION "${KANNU_DEPS_DIR}/webrtc")
+endif()
+
+# WebRTC brings its own libc++, so the call engine is a project of its own, built with clang
+# against that library and sealed in libkannu_webrtc.so, which exports C functions only. Every
+# other target keeps the system's compiler and libstdc++. src/docs/design.md has the reasons.
+include(ExternalProject)
+if(POLICY CMP0225)
+  cmake_policy(SET CMP0225 NEW)
+endif()
+find_program(KANNU_CLANGXX NAMES clang++ REQUIRED)
+set(_webrtc_build "${CMAKE_BINARY_DIR}/kannu_webrtc")
+ExternalProject_Add(kannu_webrtc_build
+  SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/webrtc"
+  BINARY_DIR "${_webrtc_build}"
+  CMAKE_GENERATOR "${CMAKE_GENERATOR}"
+  CMAKE_ARGS -DCMAKE_CXX_COMPILER=${KANNU_CLANGXX} -DCMAKE_BUILD_TYPE=Release
+    -DKANNU_WEBRTC_DIR=${KANNU_WEBRTC_DIR}
+  BUILD_ALWAYS ON
+  INSTALL_COMMAND ""
+  BUILD_BYPRODUCTS "${_webrtc_build}/libkannu_webrtc.so")
+add_library(kannu_webrtc SHARED IMPORTED)
+set_target_properties(kannu_webrtc PROPERTIES
+  IMPORTED_LOCATION "${_webrtc_build}/libkannu_webrtc.so"
+  IMPORTED_SONAME "libkannu_webrtc.so"
+  INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/webrtc/include")
+add_dependencies(kannu_webrtc kannu_webrtc_build)
+
 # Everything that is not a view, as KannuCore is on the Mac.
 add_library(kannu_core STATIC
+  core/src/call_signal.cpp
   core/src/configuration.cpp
+  core/src/json.cpp
   core/src/kannu_client.cpp
-  core/src/mapping.cpp)
+  core/src/mapping.cpp
+  core/src/voice_room.cpp
+  core/src/webrtc_call_engine.cpp)
 target_include_directories(kannu_core PUBLIC core/include PRIVATE core/src)
-target_link_libraries(kannu_core PRIVATE marmot_c Threads::Threads)
+target_link_libraries(kannu_core PRIVATE marmot_c kannu_webrtc Threads::Threads)
 target_compile_options(kannu_core PRIVATE -Wall -Wextra)
+
+# A ChatService that answers from memory and a CallEngine that connects nothing, for the tests
+# and the pictures of the views.
+add_library(kannu_testing STATIC core/testing/fake_chat_service.cpp)
+target_include_directories(kannu_testing PUBLIC core/testing)
+target_link_libraries(kannu_testing PUBLIC kannu_core Threads::Threads)
 
 # The Qt layer: view models over ChatService, the QML views and the app. Everything above
 # needs no Qt.
@@ -64,6 +118,7 @@ if(KANNU_BUILD_APP)
     models/src/session_model.cpp
     models/src/sign_in_model.cpp
     models/src/view_model.cpp
+    models/src/voice_room_model.cpp
     models/include/kannu/models/chat_list_model.h
     models/include/kannu/models/conversation_model.h
     models/include/kannu/models/enums.h
@@ -71,18 +126,14 @@ if(KANNU_BUILD_APP)
     models/include/kannu/models/rows.h
     models/include/kannu/models/session_model.h
     models/include/kannu/models/sign_in_model.h
-    models/include/kannu/models/view_model.h)
+    models/include/kannu/models/view_model.h
+    models/include/kannu/models/voice_room_model.h)
   qt_add_qml_module(kannu_models URI Kannu.Models VERSION 1.0)
   # The generated type registration includes each header by its bare name.
   target_include_directories(kannu_models PUBLIC models/include
     PRIVATE models/src models/include/kannu/models)
   target_link_libraries(kannu_models PUBLIC kannu_core Qt6::Core Qt6::Qml)
   target_compile_options(kannu_models PRIVATE -Wall -Wextra)
-
-  # A ChatService that answers from memory, for the tests and the pictures of the views.
-  add_library(kannu_fake_service STATIC models/testing/fake_chat_service.cpp)
-  target_include_directories(kannu_fake_service PUBLIC models/testing)
-  target_link_libraries(kannu_fake_service PUBLIC kannu_core Threads::Threads)
 
   # The QML views. No logic beyond bindings: every value comes from a view model.
   set_source_files_properties(views/Texts.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -102,6 +153,8 @@ if(KANNU_BUILD_APP)
       views/InviteView.qml
       views/ProfileView.qml
       views/ErrorDialog.qml
+      views/VoiceRoomBar.qml
+      views/VoiceRoomControls.qml
     IMPORTS Kannu.Models)
   target_link_libraries(kannu_views PRIVATE Qt6::Quick Qt6::QuickControls2)
 
@@ -123,10 +176,18 @@ if(KANNU_BUILD_TESTS)
   add_executable(kannu_core_tests
     core/tests/client_tests.cpp
     core/tests/configuration_tests.cpp
-    core/tests/mapping_tests.cpp)
+    core/tests/mapping_tests.cpp
+    core/tests/voice_room_tests.cpp)
   target_include_directories(kannu_core_tests PRIVATE core/src core/tests)
-  target_link_libraries(kannu_core_tests PRIVATE kannu_core marmot_c GTest::gtest_main)
+  target_link_libraries(kannu_core_tests PRIVATE kannu_core kannu_testing marmot_c
+    GTest::gtest_main)
   gtest_discover_tests(kannu_core_tests PROPERTIES ENVIRONMENT "${_no_keyring}")
+
+  # Real WebRTC between engines in one process: no sound device, loopback addresses only, no
+  # STUN server.
+  add_executable(kannu_call_tests core/tests/webrtc_call_engine_tests.cpp)
+  target_link_libraries(kannu_call_tests PRIVATE kannu_core kannu_testing GTest::gtest_main)
+  gtest_discover_tests(kannu_call_tests PROPERTIES ENVIRONMENT "${_no_keyring}" TIMEOUT 120)
 
   # Runs only with KANNU_RELAY_TESTS=1; skipped otherwise.
   add_executable(kannu_relay_tests core/tests/relay_tests.cpp)
@@ -140,14 +201,15 @@ if(KANNU_BUILD_TESTS)
       models/tests/main.cpp
       models/tests/session_tests.cpp
       models/tests/chat_tests.cpp
-      models/tests/group_tests.cpp)
-    target_link_libraries(kannu_models_tests PRIVATE kannu_models kannu_fake_service GTest::gtest)
+      models/tests/group_tests.cpp
+      models/tests/voice_room_tests.cpp)
+    target_link_libraries(kannu_models_tests PRIVATE kannu_models kannu_testing GTest::gtest)
     gtest_discover_tests(kannu_models_tests
       PROPERTIES ENVIRONMENT "${_no_keyring};QT_QPA_PLATFORM=offscreen")
 
     # Draws each view over the fake service into a PNG, offscreen. Not a test: run by hand.
     qt_add_executable(kannu_view_shots models/tests/view_shots.cpp)
     target_link_libraries(kannu_view_shots PRIVATE kannu_models kannu_modelsplugin kannu_views
-      kannu_viewsplugin kannu_fake_service Qt6::Widgets Qt6::Quick Qt6::QuickControls2)
+      kannu_viewsplugin kannu_testing Qt6::Widgets Qt6::Quick Qt6::QuickControls2)
   endif()
 endif()

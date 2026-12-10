@@ -15,6 +15,8 @@ KannuEnums::ErrorCode errorCode(Error::Code code) {
         return Code::AccountAlreadyOnDevice;
     case Error::Code::notReady:
         return Code::NotReady;
+    case Error::Code::microphoneUnavailable:
+        return Code::MicrophoneUnavailable;
     case Error::Code::other:
         break;
     }

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <ctime>
 
 namespace kannu::test {
 
@@ -294,8 +295,11 @@ void FakeChatService::declineInvitation(const std::string& groupId, const Accoun
     declined_.push_back(groupId);
 }
 
-std::vector<GroupMember> FakeChatService::members(const std::string&, const Account&) {
-    return {};
+std::vector<GroupMember> FakeChatService::members(const std::string& groupId, const Account&) {
+    std::lock_guard lock(mutex_);
+    failIfAsked();
+    auto found = groupMembers_.find(groupId);
+    return found == groupMembers_.end() ? std::vector<GroupMember>() : found->second;
 }
 
 std::unique_ptr<Subscription> FakeChatService::chats(
@@ -336,12 +340,82 @@ void FakeChatService::markRead(const std::string& messageId, const std::string&,
     readMarks_.push_back(messageId);
 }
 
-void FakeChatService::sendGroupEvent(std::uint64_t, const std::string&,
+void FakeChatService::sendGroupEvent(std::uint64_t kind, const std::string& content,
                                      const std::vector<std::vector<std::string>>&,
-                                     const std::string&, const Account&) {}
+                                     const std::string& groupId, const Account& account) {
+    std::shared_ptr<FakeGroupHub> hub;
+    {
+        std::lock_guard lock(mutex_);
+        failIfAsked();
+        if (sendFailure_) throw *sendFailure_;
+        sentEvents_.push_back({kind, content, groupId});
+        hub = hub_;
+    }
+    if (hub) hub->carry(kind, content, groupId, account.id);
+}
 
-std::unique_ptr<Subscription> FakeChatService::groupEvents(std::function<void(const GroupEvent&)>) {
-    return std::make_unique<FeedSubscription>([] {});
+std::unique_ptr<Subscription> FakeChatService::groupEvents(
+    std::function<void(const GroupEvent&)> onEvent) {
+    return eventFeeds_->add(std::move(onEvent));
+}
+
+void FakeChatService::setMembers(const std::vector<std::string>& names,
+                                 const std::string& groupId) {
+    std::vector<GroupMember> members;
+    for (const auto& name : names) {
+        std::string display = name;
+        if (!display.empty()) display[0] = char(std::toupper(static_cast<unsigned char>(display[0])));
+        members.push_back({name, display});
+    }
+    std::lock_guard lock(mutex_);
+    groupMembers_[groupId] = std::move(members);
+}
+
+void FakeChatService::setSendFailure(std::optional<Error> failure) {
+    std::lock_guard lock(mutex_);
+    sendFailure_ = std::move(failure);
+}
+
+void FakeChatService::setHub(std::shared_ptr<FakeGroupHub> hub) {
+    std::lock_guard lock(mutex_);
+    hub_ = std::move(hub);
+}
+
+void FakeChatService::pushEvent(const GroupEvent& event) {
+    eventFeeds_->deliver(event);
+}
+
+int FakeChatService::openEventFeeds() {
+    return eventFeeds_->count();
+}
+
+std::vector<FakeChatService::SentEvent> FakeChatService::sentEvents() {
+    std::lock_guard lock(mutex_);
+    return sentEvents_;
+}
+
+void FakeGroupHub::add(const std::shared_ptr<FakeChatService>& service,
+                       const std::string& accountId) {
+    std::lock_guard lock(mutex_);
+    services_.emplace_back(accountId, service);
+}
+
+void FakeGroupHub::carry(std::uint64_t kind, const std::string& content,
+                         const std::string& groupId, const std::string& senderId) {
+    std::vector<std::pair<std::string, std::shared_ptr<FakeChatService>>> reached;
+    GroupMessage message;
+    {
+        std::lock_guard lock(mutex_);
+        for (const auto& [accountId, service] : services_)
+            if (auto alive = service.lock()) reached.emplace_back(accountId, alive);
+        message.id = "hub-" + std::to_string(nextId_++);
+    }
+    message.senderId = senderId;
+    message.kind = kind;
+    message.content = content;
+    message.sentAt = static_cast<Timestamp>(std::time(nullptr));
+    for (const auto& [accountId, service] : reached)
+        service->pushEvent(GroupEvent{accountId, groupId, message});
 }
 
 Account testAccount(const std::string& name) {

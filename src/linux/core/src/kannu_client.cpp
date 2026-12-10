@@ -15,6 +15,7 @@
 
 #include <marmot.h>
 
+#include "kannu/listeners.h"
 #include "mapping.h"
 
 namespace kannu {
@@ -176,9 +177,8 @@ struct KannuClient::Runtime {
     std::thread eventThread;
     std::atomic<bool> stopping{false};
 
-    std::mutex listenersMutex;
-    std::uint64_t nextListener = 0;
-    std::map<std::uint64_t, std::shared_ptr<std::function<void(const GroupEvent&)>>> listeners;
+    const std::shared_ptr<Listeners<GroupEvent>> listeners =
+        std::make_shared<Listeners<GroupEvent>>();
 
     std::mutex logMutex;
     std::function<void(const std::string&)> log;
@@ -202,17 +202,8 @@ struct KannuClient::Runtime {
             if (status != MARMOT_STATUS_OK) return;
             if (!event) continue;
             if (auto line = mapping::logLine(*event)) note(*line);
-            if (auto groupEvent = mapping::groupEvent(*event)) deliver(*groupEvent);
+            if (auto groupEvent = mapping::groupEvent(*event)) listeners->deliver(*groupEvent);
         }
-    }
-
-    void deliver(const GroupEvent& event) {
-        std::vector<std::shared_ptr<std::function<void(const GroupEvent&)>>> handlers;
-        {
-            std::lock_guard lock(listenersMutex);
-            for (const auto& [id, handler] : listeners) handlers.push_back(handler);
-        }
-        for (const auto& handler : handlers) (*handler)(event);
     }
 
     void stopEvents() {
@@ -249,21 +240,6 @@ private:
     std::function<void()> release_;
     std::atomic<bool> stop_{false};
     std::thread thread_;
-};
-
-class ListenerSubscription final : public Subscription {
-public:
-    ListenerSubscription(std::shared_ptr<KannuClient::Runtime> runtime, std::uint64_t id)
-        : runtime_(std::move(runtime)), id_(id) {}
-
-    ~ListenerSubscription() override {
-        std::lock_guard lock(runtime_->listenersMutex);
-        runtime_->listeners.erase(id_);
-    }
-
-private:
-    std::shared_ptr<KannuClient::Runtime> runtime_;
-    std::uint64_t id_;
 };
 
 // Calls next until the reader is stopped, the subscription closes or it fails.
@@ -734,11 +710,7 @@ void KannuClient::sendGroupEvent(std::uint64_t kind, const std::string& content,
 
 std::unique_ptr<Subscription> KannuClient::groupEvents(
     std::function<void(const GroupEvent&)> onEvent) {
-    std::lock_guard lock(runtime_->listenersMutex);
-    const std::uint64_t id = runtime_->nextListener++;
-    runtime_->listeners.emplace(
-        id, std::make_shared<std::function<void(const GroupEvent&)>>(std::move(onEvent)));
-    return std::make_unique<ListenerSubscription>(runtime_, id);
+    return runtime_->listeners->add(std::move(onEvent));
 }
 
 }  // namespace kannu

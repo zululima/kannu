@@ -16,6 +16,10 @@ std::vector<std::string> Configuration::defaultDiscoveryRelays() {
     return relays;
 }
 
+std::vector<std::string> Configuration::defaultStunServers() {
+    return {"stun:stun.cloudflare.com:3478"};
+}
+
 Configuration Configuration::standard() {
     namespace fs = std::filesystem;
     fs::path data;

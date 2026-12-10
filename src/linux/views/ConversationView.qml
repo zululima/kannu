@@ -10,25 +10,43 @@ Page {
     required property SessionModel session
     required property ConversationModel model
 
-    header: ToolBar {
-        RowLayout {
-            anchors.fill: parent
-            Label {
-                Layout.fillWidth: true
-                Layout.leftMargin: 12
-                text: page.model.isLoaded
-                      ? Texts.title(page.model.titleKind, page.model.titleName,
-                                    page.model.titleMemberCount)
-                      : ""
-                textFormat: Text.PlainText
-                font.bold: true
-                elide: Text.ElideRight
+    header: ColumnLayout {
+        spacing: 0
+
+        ToolBar {
+            Layout.fillWidth: true
+
+            RowLayout {
+                anchors.fill: parent
+
+                Label {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 12
+                    text: page.model.isLoaded
+                          ? Texts.title(page.model.titleKind, page.model.titleName,
+                                        page.model.titleMemberCount)
+                          : ""
+                    textFormat: Text.PlainText
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+                ToolButton {
+                    text: qsTr("Invite")
+                    icon.name: "list-add-user"
+                    enabled: page.model.canInvite
+                    onClicked: inviteDialog.open()
+                }
             }
-            ToolButton {
-                text: qsTr("Invite")
-                icon.name: "list-add-user"
-                enabled: page.model.canInvite
-                onClicked: inviteDialog.open()
+        }
+        Loader {
+            Layout.fillWidth: true
+            active: page.session.voiceRoom !== null && page.model.isLoaded
+                    && !page.model.isInvitation
+            visible: active
+
+            sourceComponent: VoiceRoomBar {
+                voice: page.session.voiceRoom
+                groupId: page.model.groupId
             }
         }
     }

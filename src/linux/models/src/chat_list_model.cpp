@@ -44,7 +44,19 @@ void ChatListModel::observe() {
 void ChatListModel::install(const std::vector<Chat>& rows) {
     std::vector<Chat> chats;
     std::vector<Chat> invitations;
-    for (const auto& chat : rows) (chat.isInvitation ? invitations : chats).push_back(chat);
+    QVariantMap titles;
+    for (const auto& chat : rows) {
+        (chat.isInvitation ? invitations : chats).push_back(chat);
+        titles.insert(QString::fromStdString(chat.id),
+                      QVariantMap{{"titleKind", QVariant::fromValue(
+                                                    KannuEnums::TitleKind(int(chat.title.kind)))},
+                                  {"titleName", QString::fromStdString(chat.title.name)},
+                                  {"titleMemberCount", chat.title.memberCount.value_or(-1)}});
+    }
+    if (titles != titles_) {
+        titles_ = titles;
+        emit titlesChanged();
+    }
     invitations_.replace(std::move(invitations));
     chats_.replace(std::move(chats));
     if (!isLoaded_) {
