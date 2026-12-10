@@ -479,7 +479,7 @@ A device that shares encodes its screen once for every device it has a link to, 
 | Still screen | ScreenCaptureKit sends no picture while nothing on the screen changes, so the app sends the last one again: every 100 milliseconds for 3 seconds after the newest picture, then every second | The rule above, and the first test below |
 | Sending | At most 30 pictures a second, and every link, with a screen on it or not, starts from an assumed 1.5 Mbit/s where WebRTC's own start is 300 kbit/s | The first test below |
 | Codec | H.264 offered first, VP8 second, each with the entries that resend and protect its packets. VP9, AV1 and H.265 are left out | Both devices encode and decode H.264 in hardware. VP8 is for a platform whose WebRTC has no H.264. Fewer codecs keep the session description small |
-| What the picker allows | One display, one app or one window. Changing the content from the menu bar while sharing is switched off | The running capture is not moved to new content |
+| What the picker allows | One display, one app or one window. The whole display stays on offer: Akira, 2026-12-10, "Yes, keep it", when asked "Should the Mac's sharing picker keep offering the whole display?". Changing the content from the menu bar while sharing is switched off | A full-screen game or the whole desktop is shared as a display. The running capture is not moved to new content |
 | Drawing | The call engine hands the decoded pictures on as pixel buffers, and a view of the app draws them with `AVSampleBufferDisplayLayer` | WebRTC stays in the one file that imports it |
 | Which screen | The first sharing device in the room's list | Choosing between two shares is not built |
 | iPhone | The app also turns to landscape, a tap on the screen fills the display with it, and the phone stays awake while it shows a screen | A Mac's screen is wide, and a watcher does not touch the phone |
@@ -839,10 +839,11 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
   directly, which could sit beside the Nostr relay Akira may host; Rust in each platform's
   build, for the crate Claude proposes; and the speed on Kannu's own devices, which nobody
   has measured.
-- Whether the picker should offer the whole display. On 2026-12-10 it closed with the display
-  chosen though nobody clicked, and pictures of the whole display stopped arriving for 42
-  seconds, see [Screen sharing](#screen-sharing). Leaving `.singleDisplay` out of the picker's
-  modes would leave windows and apps to choose from. Akira's call, not asked yet.
+- What chose the whole display on 2026-12-10, when the picker closed with it chosen though
+  nobody clicked, and why pictures of the whole display then stopped arriving for 42 seconds,
+  see [Screen sharing](#screen-sharing). The picker keeps offering the display, so the risk of
+  a pick nobody made stays until the first is found. A test for it puts the picker on the
+  Mac's screen for about a minute.
 - Whether the voice room's events and location updates should stay in each member's message
   database, where MarmotKit stores a custom event like a message. Every join leaves a join there,
   and an offer and an answer of about 1.3 kB each for every device already in the room. Not
