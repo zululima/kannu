@@ -529,13 +529,23 @@ interface:
   within 4 seconds of the share's end.
 - Before that, the whole display, 1470 by 956 points, for 63 seconds. Nobody chose it by a click
   the session sent: 8 seconds after the picker came up, while the session had only read it and
-  moved the pointer, the picker closed with the display chosen. What chose it is not known. A
-  key pressed on the Mac at that moment is a guess, and whether a key chooses the picker's
-  button for the display is not checked. The simulator's screen came on after 1.8 seconds, went
+  moved the pointer, the picker closed with the display chosen. What chose it is not known,
+  and the test below did not find it. The simulator's screen came on after 1.8 seconds, went
   off 3 seconds later and came on again 42 seconds after that, until the share was stopped. Why
   no picture arrived in those 42 seconds is not checked.
 
 Sound was not checked in either run: the Mac's output was muted and nobody listened.
+
+Later that day, at 09:20, a test for what had chosen the display: the Mac app on the test
+relay, alone in the room, with the picker brought up once and left up for 85 seconds.
+
+- Untouched for 33 seconds, with the pointer at rest over Kannu's window and Kannu in front,
+  the picker stayed up and chose nothing.
+- Return and Space chose nothing. Escape closed the picker, so a key does reach it.
+- The pointer moved over Kannu's window, another app's window and the picker's own bar chose
+  nothing. Over a window the picker showed its buttons for that window and its app.
+- Not tried: a click anywhere, other keys, and a room with another device in it, which the run
+  that chose the display had.
 
 On 2026-12-10, from the signed Mac app to the iPhone XR, both on their normal accounts over
 `relay.primal.net`, in the room the voice room's section gives for that day:
@@ -841,9 +851,9 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
   has measured.
 - What chose the whole display on 2026-12-10, when the picker closed with it chosen though
   nobody clicked, and why pictures of the whole display then stopped arriving for 42 seconds,
-  see [Screen sharing](#screen-sharing). The picker keeps offering the display, so the risk of
-  a pick nobody made stays until the first is found. A test for it puts the picker on the
-  Mac's screen for about a minute.
+  see [Screen sharing](#screen-sharing). A test the same day ruled out the picker closing by
+  itself, Return, Space and a moving pointer, and did not make it happen again. The picker
+  keeps offering the display, so the risk of a pick nobody made stays.
 - Whether the voice room's events and location updates should stay in each member's message
   database, where MarmotKit stores a custom event like a message. Every join leaves a join there,
   and an offer and an answer of about 1.3 kB each for every device already in the room. Not
