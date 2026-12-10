@@ -38,6 +38,7 @@ Akira's words:
 | Live map | Location updates are custom events in the group, sent after a significant move, as Mismeet sends them | Claude, 2026-12-05 |
 | Repository | Public, on GitHub under Akira's own account | Akira, 2026-12-08: "Public now", after asking "why private?" |
 | Guest rooms | A temporary voice room that people outside the group join from a browser by a link, with direct links as in the group's room, see [Guest rooms](#guest-rooms) | Akira, 2026-12-08, below |
+| Big files | A file of gigabytes goes from one device to another over iroh, with its offer as a custom event in the group, see [Big files](#big-files). Not built | Akira, 2026-12-10: "b, iroh" |
 | Licence | The code AGPL-3.0-or-later with an app store exception, in `LICENSE` and `LICENSE-APP-STORE-EXCEPTION`, both as Mismeet has them; the rest, such as the docs and the pictures, CC BY-SA 4.0 in `LICENSE-PROSE`. MDK is MIT, and MarmotKit's generated Swift keeps MDK's licence beside it. The repository of the WebRTC build for Apple platforms is MIT [5], and the framework in it carries WebRTC's own licence, BSD with three clauses (the `LICENSE` file inside the framework archive); the Android build's licence [6] is not checked. White Noise's Mac and iPhone apps are AGPL-3.0; Kannu holds no code of theirs | Akira's licence for their own repositories, with the public repository of 2026-12-08 |
 
 Why call setup travels as custom events and no key is derived from the group: MDK's function that derives extra keys from a group,
@@ -705,6 +706,53 @@ app. Not checked: the app started for real, with a window, the keyring and the r
 dialogs opened inside the window, whose views the pictures show alone; keyboard use and screen
 readers.
 
+## Big files
+
+Akira, 2026-12-10, in another session, about sending a file to a contact: "no i mean sending big
+files like gigabytes of worth like croc does". Then "b, iroh", when asked whether Kannu moves big
+files between two devices over iroh or over WebRTC as calls do. Nothing of it is built: Akira
+decided the way, and said nothing yet on when.
+
+- One member sends a file of gigabytes to another member while both are online, as croc does.
+- The offer is a custom event in the group, so the group's encryption vouches for its sender:
+  the sender's iroh endpoint id, the file names, their sizes and their hash.
+- The file then streams over an iroh connection, which is QUIC, between the two devices: direct
+  where hole punching works and through an iroh relay where it does not [26]. iroh-blobs checks
+  what arrives against a BLAKE3 hash and resumes an interrupted download, and the connection is
+  encrypted with TLS, by the README of sendme, the tool its makers built on it [27].
+- Small files are a separate matter. MarmotKit's `uploadMediaFiles` and Marmot C's
+  `marmot_upload_media_files` encrypt a file, upload it to a Blossom media server and send the
+  message that points to it. Which media server Kannu names is open, see [Open](#open).
+
+Why not the other ways, with figures read on 2026-12-10 in the session Akira decided in and not
+checked again for these notes:
+
+| Way | What speaks against it |
+| --- | --- |
+| A WebRTC data channel on the link a call makes | In a thread of June 2026, Chrome's data channels did over 500 Mbit/s between two machines on one network but at best 6.8 MiB/s with a delay of 20 ms, four connections in parallel included, where QUIC in Rust did about ten times that. A reply there puts it down to SCTP's congestion control [30]. Kannu's own data channel speed is not measured |
+| Nostr relays | A croc built on relays alone in that session measured about 0.9 MB/s, 20 MB in 23 seconds over five public relays, which already limited its rate. A GiB is 32,768 events of 32 KiB |
+| A media server | Primal's web app caps an upload at 100 MB, and at 1 GB with Premium, and Primal's terms give a free account media files that are images and videos [32] |
+
+For scale, croc itself settled around 54 MB/s with files of 5 to 10 GB over the internet in one
+write-up of 2023 [31].
+
+What iroh offers, read the same day:
+
+- iroh v1.6.0 of 2026-12-02: QUIC, hole punching and fallback relays [26].
+- iroh-blobs v0.104.1, with 0.105.0 on its main branch, so not at 1.0 [27].
+- iroh-ffi v1.2.0 has bindings for Swift, Kotlin, Python and Node, none for C or C++, and leaves
+  iroh-blobs out of its scope [28].
+- The public relays of iroh's makers are free, limited in rate, carry no uptime guarantee and are
+  meant for development and testing. For production their page offers paid shared relays,
+  dedicated relays, or running the relay program oneself [29].
+
+Proposed by Claude, not decided: one small Rust crate with a C interface over iroh and
+iroh-blobs, which the Swift app and the Linux app in C++ both call.
+
+Not checked: the licences of iroh and iroh-blobs against the rule that a dependency allows App
+Store distribution, what the crate adds to each app's size, and how a transfer behaves when the
+iPhone app goes to the background.
+
 ## Guest rooms
 
 Akira, 2026-12-08: "can we make it so that we can just give cs random players a link and they
@@ -780,7 +828,14 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
   [A test relay on the Mac](#a-test-relay-on-the-mac), so it has to take those kinds too or
   the accounts have to publish them elsewhere. It joins `defaultRelays` once the relay test
   passes on it alone, and under a name with a certificate the iPhone reaches it.
-- Where pictures and files go. With no media server named, a new group is text only [2].
+- Which media server pictures and small files go to. MarmotKit and Marmot C send them as
+  encrypted Blossom attachments, and with no media server named a new group is text only [2].
+  Big files go another way, see [Big files](#big-files).
+- For big files: which iroh relay Kannu uses where two devices cannot reach each other
+  directly, which could sit beside the Nostr relay Akira may host; Rust in each platform's
+  build, for the crate Claude proposes; where sending files comes in the order of work, which
+  Akira is being asked in the session that took the decision; and the speed on Kannu's own
+  devices, which nobody has measured.
 - Whether the picker should offer the whole display. On 2026-12-10 it closed with the display
   chosen though nobody clicked, and pictures of the whole display stopped arriving for 42
   seconds, see [Screen sharing](#screen-sharing). Leaving `.singleDisplay` out of the picker's
@@ -876,3 +931,10 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
 23. https://github.com/scsibug/nostr-rs-relay
 24. https://github.com/marmot-protocol/mdk/blob/marmotkit-v0.21.0/crates/transport-nostr/src/safety.rs
 25. https://invent.kde.org/plasma/plasma-integration/-/blob/v6.8.4/qt6/src/platformtheme/kdeplatformtheme.cpp
+26. https://github.com/n0-computer/iroh
+27. https://github.com/n0-computer/sendme
+28. https://github.com/n0-computer/iroh-ffi
+29. https://docs.iroh.computer/concepts/relays
+30. https://groups.google.com/g/discuss-webrtc/c/NCZLRRMmb1s/m/3W7D36n0AwAJ
+31. https://www.jeffgeerling.com/blog/2023/my-own-magic-wormhole-relay-zippier-transfers/
+32. https://primal.net/terms
