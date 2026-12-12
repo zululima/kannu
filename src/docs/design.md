@@ -37,6 +37,7 @@ Akira's words:
 | Call signalling | Joining and leaving a group's voice room are custom events in the group. Nothing announces a call and nothing rings | Claude, 2026-12-05 |
 | Live map | Location updates are custom events in the group, sent after a significant move, as Mismeet sends them | Claude, 2026-12-05 |
 | Repository | Public, on GitHub under Akira's own account | Akira, 2026-12-08: "Public now", after asking "why private?" |
+| Relay | Akira's own strfry relay on their Raspberry Pi 5, which every member's device reaches through Tailscale Funnel at `wss://raspi5.tailfe8ffc.ts.net`. It stores what a Kannu group needs from the keys on its member list, see [The Pi relay](#the-pi-relay). Not in `defaultRelays` until the relay test passes on it alone | Akira, 2026-12-12: "ill use this relay for kohina" (Kohina is Kannu), then "a, Funnel", when asked how the group's other members reach it |
 | Guest rooms | A temporary voice room that people outside the group join from a browser by a link, with direct links as in the group's room, see [Guest rooms](#guest-rooms) | Akira, 2026-12-08, below |
 | Big files | A file of gigabytes goes from one device to another over iroh, with its offer as a custom event in the group, see [Big files](#big-files). Not built | Akira, 2026-12-10: "b, iroh" |
 | Licence | The code AGPL-3.0-or-later with an app store exception, in `LICENSE` and `LICENSE-APP-STORE-EXCEPTION`, both as Mismeet has them; the rest, such as the docs and the pictures, CC BY-SA 4.0 in `LICENSE-PROSE`. MDK is MIT, and MarmotKit's generated Swift keeps MDK's licence beside it. The repository of the WebRTC build for Apple platforms is MIT [5], and the framework in it carries WebRTC's own licence, BSD with three clauses (the `LICENSE` file inside the framework archive); the Android build's licence [6] is not checked. White Noise's Mac and iPhone apps are AGPL-3.0; Kannu holds no code of theirs | Akira's licence for their own repositories, with the public repository of 2026-12-08 |
@@ -180,6 +181,57 @@ After those runs the relay held events of seven kinds: 0, the profile; 3, the fo
 10002 and 10050, the relay lists; 30443, the KeyPackage; 1059, the wrapped invitation; and 445,
 the group message. The first five are not encrypted, and every account publishes them when it
 is made.
+
+### The Pi relay
+
+Akira's Raspberry Pi 5 runs strfry 1.1.3 since 2026-12-12, from a kit kept outside this
+repository: Raspberry Pi OS Lite 64-bit, unattended upgrades, and strfry on 127.0.0.1:7777 with
+Tailscale as the one way in. It was set up for Akira's encrypted notes and stored only the NIP-44
+content of its owner's key. Akira, 2026-12-12: "ill use this relay for kohina", then "a, Funnel",
+when asked whether the group's other members reach it through Tailscale Funnel or through the Pi
+shared to each member's own tailnet.
+
+What it stores for Kannu, from Marmot's Nostr binding [33]. Rows: Claude, 2026-12-12.
+
+| Event | Signed by | Stored when |
+| --- | --- | --- |
+| Profile 0, follow list 3, relay lists 10002 and 10050, KeyPackage 30443, deletion 5, backup pointer 30078 | The account | The key is on the member list |
+| Gift wrap 1059, the invitation | A one-time key | A `p` tag names a member or the owner, its content is NIP-44, and that key has had fewer than 30 in the last minute |
+| Group message 445 | A new one-time key for each event | Its tags are one `h` of 64 hex digits and at most one `expiration`, its content is base64 of at least 28 bytes, its key is no member's, and the group under that `h` has had fewer than 120 in the last minute |
+
+Why a group message is taken from any key: Marmot signs each one with a key made for it alone,
+so no relay can tell a member's from a stranger's, and the binding leaves admission to the
+relay [33]. NIP-42 sign-in does not help on strfry 1.1.3: it asks a client to sign in only when
+an event marked protected arrives, and tells the write policy who signed in only for such an
+event (`src/apps/relay/RelayIngester.cpp` at the tag). A list of allowed group ids would break
+when a group's id changes, which the binding allows. The limit per group keeps a stranger who
+read a group's id from filling the Pi's card; such a flood still holds up that group's own
+messages for the minute.
+
+The member list is `/etc/strfry/members` on the Pi, one npub per line, read again at every
+event. The admin account owns it, so a key is added over SSH with no sudo. A line
+`open-until <unix time>` lets every key in as a member until that time, for the relay test's
+throwaway accounts, and closes by itself.
+
+What Funnel exposes, from Tailscale's Funnel page [34], read 2026-12-12:
+
+- The relay on port 443 of a public address. Tailscale's Funnel servers stand in front of it,
+  so the home connection's address stays hidden, and they pass the TLS connection through to
+  the Pi without reading it. Funnel's bandwidth has limits nobody can set; the figure is not
+  checked.
+- Every stored event, to anyone who has the address: strfry 1.1.3 limits no reads. That is the
+  members' keys, profiles, relay lists and KeyPackages, who receives an invitation, each group's
+  id, and the times and sizes of its messages. The contents stay encrypted. The name was public
+  before Funnel: its certificate is in the certificate transparency logs.
+- Against `relay.primal.net`, the same reads are open and the writes are tighter.
+
+Not checked: whether MDK answers a NIP-42 sign-in, which a read limit later would need
+(`restrictedReadKinds` is on strfry's master since commit b6f9284b, in no release). Not built:
+a copy of the relay's data that leaves the Pi.
+
+The alternative, the Pi shared to each member's tailnet, keeps strangers off it, at the cost of
+a Tailscale account and Tailscale switched on for every member on every device, one VPN at a
+time on a phone, and Akira seeing each member's Tailscale email address.
 
 ## The voice room
 
@@ -892,16 +944,11 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
 
 ## Open
 
-- Which relays Kannu uses. One relay run by one company carries every invitation today. The
-  choices: a relay of Kannu's own, White Noise's relays if the Internet
-  Privacy Foundation agrees, or Primal's alone. On 2026-12-08 that one relay took events so
-  slowly that the voice room could not link two devices, see
-  [What the tests showed](#what-the-tests-showed). Akira, 2026-12-09: "also ill probably start
-  hosting my own encypted only nostr relay". Not decided yet, and no such relay exists. A relay
-  that took only encrypted events would refuse five of the seven kinds an account publishes, see
-  [A test relay on the Mac](#a-test-relay-on-the-mac), so it has to take those kinds too or
-  the accounts have to publish them elsewhere. It joins `defaultRelays` once the relay test
-  passes on it alone, and under a name with a certificate the iPhone reaches it.
+- When the Pi relay replaces `relay.primal.net` in `defaultRelays`, and whether a public relay
+  stays beside it. Akira picked the Pi on 2026-12-12, see [The Pi relay](#the-pi-relay); it joins
+  `defaultRelays` once the relay test passes on it alone. On 2026-12-08 `relay.primal.net` took
+  events so slowly that the voice room could not link two devices, see
+  [What the tests showed](#what-the-tests-showed).
 - Which media server pictures and small files go to. MarmotKit and Marmot C send them as
   encrypted Blossom attachments, and with no media server named a new group is text only [2].
   Big files go another way, see [Big files](#big-files).
@@ -1012,3 +1059,5 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
 30. https://groups.google.com/g/discuss-webrtc/c/NCZLRRMmb1s/m/3W7D36n0AwAJ
 31. https://www.jeffgeerling.com/blog/2023/my-own-magic-wormhole-relay-zippier-transfers/
 32. https://primal.net/terms
+33. https://github.com/marmot-protocol/marmot/blob/5befe84/transports/nostr.md
+34. https://tailscale.com/kb/1223/funnel
