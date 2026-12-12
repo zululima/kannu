@@ -49,6 +49,8 @@ Configuration configuration(const test::TemporaryFolder& folder, const std::stri
     configuration.relays = testRelays();
     configuration.inboxRelays = configuration.relays;
     configuration.discoveryRelays = configuration.relays;
+    configuration.allowsLoopbackRelays = std::all_of(
+        configuration.relays.begin(), configuration.relays.end(), Configuration::isOnThisDevice);
     return configuration;
 }
 

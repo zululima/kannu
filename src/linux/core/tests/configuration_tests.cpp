@@ -69,5 +69,34 @@ TEST(Configuration, aRelativeXdgDataHomeIsIgnored) {
               (folder.path() / ".local" / "share" / "kannu" / "marmot").string());
 }
 
+TEST(Configuration, onlyLoopbackAddressesAreOnThisDevice) {
+    EXPECT_TRUE(Configuration::isOnThisDevice("ws://127.0.0.1:7777"));
+    EXPECT_TRUE(Configuration::isOnThisDevice("ws://localhost"));
+    EXPECT_TRUE(Configuration::isOnThisDevice("ws://localhost/path"));
+    EXPECT_FALSE(Configuration::isOnThisDevice("wss://relay.primal.net"));
+    EXPECT_FALSE(Configuration::isOnThisDevice("ws://192.168.0.169:7777"));
+    EXPECT_FALSE(Configuration::isOnThisDevice("ws://localhost.example.com"));
+    EXPECT_FALSE(Configuration::isOnThisDevice("127.0.0.1:7777"));
+    EXPECT_FALSE(Configuration::isOnThisDevice(""));
+}
+
+TEST(Configuration, aTestRelayIsUsedAloneWithItsOwnRootAndKeyring) {
+    test::TemporaryFolder folder;
+    ScopedEnvironment data("XDG_DATA_HOME", folder.path().string());
+
+    const Configuration configuration = Configuration::standard("ws://127.0.0.1:7777");
+    const std::vector<std::string> relay{"ws://127.0.0.1:7777"};
+    EXPECT_EQ(configuration.rootPath, (folder.path() / "kannu" / "marmot-test").string());
+    EXPECT_EQ(configuration.relays, relay);
+    EXPECT_EQ(configuration.inboxRelays, relay);
+    EXPECT_EQ(configuration.discoveryRelays, relay);
+    EXPECT_EQ(configuration.keychainService, "app.kannu.test");
+    EXPECT_TRUE(configuration.allowsLoopbackRelays);
+
+    EXPECT_FALSE(Configuration::standard("wss://relay.example").allowsLoopbackRelays);
+    EXPECT_FALSE(Configuration::standard().allowsLoopbackRelays);
+    EXPECT_EQ(Configuration::standard().keychainService, "app.kannu");
+}
+
 }  // namespace
 }  // namespace kannu

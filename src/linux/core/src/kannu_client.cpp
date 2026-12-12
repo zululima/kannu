@@ -292,6 +292,8 @@ KannuClient::KannuClient(Configuration configuration, std::shared_ptr<SecretStor
     options.store = box ? &store : nullptr;
     options.attachment_acquisition_mode = MARMOT_ATTACHMENT_ACQUISITION_MODE_HOST_MANAGED;
     options.disable_public_avatar_acquisition = 1;
+    options.relay_policy = configuration_.allowsLoopbackRelays ? MARMOT_RELAY_POLICY_ALLOW_LOOPBACK
+                                                               : MARMOT_RELAY_POLICY_PUBLIC_ONLY;
 
     const CStrings relays(configuration_.relays);
     const MarmotStatus status = marmot_client_new_with_configuration(

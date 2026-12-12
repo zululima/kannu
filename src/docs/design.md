@@ -213,6 +213,11 @@ event. The admin account owns it, so a key is added over SSH with no sudo. A lin
 `open-until <unix time>` lets every key in as a member until that time, for the relay test's
 throwaway accounts, and closes by itself.
 
+On 2026-12-12 the policy gave the expected answer to 34 checks of sample events, on this desktop
+and on the Pi, and a strfry running it carried both Linux relay tests, see
+[What the Linux tests showed](#what-the-linux-tests-showed). Not done yet: the policy installed
+in the Pi's own relay and Funnel switched on, both of which need the admin account's sudo.
+
 What Funnel exposes, from Tailscale's Funnel page [34], read 2026-12-12:
 
 - The relay on port 443 of a public address. Tailscale's Funnel servers stand in front of it,
@@ -688,6 +693,7 @@ All rows: Claude, 2026-12-08, apart from those that name 2026-12-09 or 2026-12-1
 | The room in the app | 2026-12-10: `VoiceRoomModel` in `kannu_models`, one per account, which `SessionModel` makes when it is given an engine factory; the app gives it `WebRTCCallEngine` with its defaults. The bar of the voice room is above a group's messages and, while the device is in a room, below the chat list with the room's chat, mute and leave, as `VoiceRoomView.swift` and `ChatsView.swift` have it. There is no share button | A call goes on while another chat is open, as on the Mac |
 | Test doubles | 2026-12-10: the fake `ChatService` moved to `core/testing/`, the library `kannu_testing`, with group members, group events and a hub that hands one account's events to every account's fake; beside it a fake `CallEngine` | The room's tests in `kannu_core` need them, and the model tests and the pictures keep using them |
 | Video codecs | The app builds its own codec factories from WebRTC's template headers: H.264 through OpenH264 and FFmpeg, and VP8 | `libwebrtc.a` has neither `EnableMediaWithDefaults` nor built-in video factories: the probe's first link failed on the former |
+| Test relay | 2026-12-12: `Configuration::allowsLoopbackRelays` gives Marmot C the relay policy `MARMOT_RELAY_POLICY_ALLOW_LOOPBACK`, which lets `ws://` through at 127.0.0.1 and localhost, as `KannuConfiguration.allowsLoopbackRelays` does on the Mac. The relay test turns it on when every relay it is given is on this machine. A build without `NDEBUG` started with `--test-relay <address>` uses that relay alone, under the storage root `marmot-test` and the keyring service `app.kannu.test`; a build with `NDEBUG` ignores the argument | As on the Mac: a relay test runs on a relay that no public relay's slow day stops, and the app's normal accounts stay apart |
 | Tests | GoogleTest, run by ctest | On the desktop already, and ctest runs each test in a process of its own |
 
 How the WebRTC probe was built, so the call step can start from it. The compiler is clang 23 with
@@ -817,9 +823,22 @@ On 2026-12-10, on the same desktop.
   empty bar under the Join button, the desktop style's least height for a tool bar. qmllint
   reports nothing on the views.
 
+On 2026-12-12, on the same desktop.
+
+- ctest runs 94 tests, all pass.
+- Both relay tests passed over a second strfry 1.1.3 that the Pi's admin account ran on the
+  Pi's port 7778, with the write policy of [The Pi relay](#the-pi-relay) and its member list
+  open, reached through an SSH tunnel at `ws://127.0.0.1:7778`: the chat test with the voice
+  room in 3.87 seconds, the sign-in test in 1.56. The policy refused nothing, and the relay held
+  kinds 0, 3, 10002, 10050, 30443, 1059 and 445.
+- With the member list closed, the relay refused all 29 events of the two throwaway accounts,
+  of kinds 0, 3, 10002, 10050 and 30443. Marmot reported each account's publication as retried,
+  then deferred, for `transport`, and the test stopped after 61 seconds with Alice's account
+  still `publishing`. Not checked: whether Marmot publishes a deferred account once its key is
+  on the list.
+
 Not built: a narrow layout, translations, packaging and how an installed app finds
-`libmarmot_c.so` and `libkannu_webrtc.so`, the loopback relays that the Mac's relay tests and
-debug builds allow since 2026-12-09, sharing this device's screen and showing a shared one, the
+`libmarmot_c.so` and `libkannu_webrtc.so`, sharing this device's screen and showing a shared one, the
 map, a choice of microphone and speaker, the voice room's log in the app, the test in which an
 account of the Linux library chats with the Mac app, and the one in which a Linux device and the
 Mac link in a voice room. Not checked: the app started for real, with a window, the keyring, the

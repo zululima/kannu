@@ -341,6 +341,20 @@ room, with engines that use the silent device and loopback addresses. It runs on
 KANNU_RELAY_TESTS=1 ctest --test-dir src/linux/build -R RelayIntegration -V
 ```
 
+A relay on this machine is taken as `ws://` at 127.0.0.1 or localhost, where the test turns on
+`Configuration::allowsLoopbackRelays`; `src/docs/design.md` has the rule. A relay on another
+machine is reached that way through an SSH tunnel, such as one to the Pi's relay, left running
+while the test runs:
+
+```bash
+ssh -N -L 7777:127.0.0.1:7777 raspi5
+```
+
+```bash
+KANNU_RELAY_TESTS=1 KANNU_TEST_RELAYS=ws://127.0.0.1:7777 \
+  ctest --test-dir src/linux/build -R RelayIntegration -V
+```
+
 Check the QML views:
 
 ```bash
@@ -361,6 +375,15 @@ starts it only when asked to:
 
 ```bash
 src/linux/build/kannu
+```
+
+A build configured without `-DCMAKE_BUILD_TYPE=Release`, as above, uses one relay alone when
+started with `--test-relay`, and keeps the accounts it makes there under
+`~/.local/share/kannu/marmot-test` and the keyring service `app.kannu.test`, apart from the
+app's normal ones. It opens a window too:
+
+```bash
+src/linux/build/kannu --test-relay ws://127.0.0.1:7777
 ```
 
 - Run the tests through ctest: it points the session bus at a socket that does not exist, so a

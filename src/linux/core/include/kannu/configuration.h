@@ -25,9 +25,17 @@ struct Configuration {
     std::vector<std::string> discoveryRelays = defaultDiscoveryRelays();
     // The keyring service account keys are stored under when no SecretStore is given.
     std::string keychainService = keychainServiceName;
+    // Marmot refuses a relay on the device itself, and any relay without TLS. This lets
+    // ws://127.0.0.1 and ws://localhost through, for a test relay on the same machine. A relay
+    // at any other address still needs wss:// and a name, never a private address.
+    bool allowsLoopbackRelays = false;
 
-    // The storage root under $XDG_DATA_HOME, created with mode 700.
-    static Configuration standard();
+    // The storage root under $XDG_DATA_HOME, created with mode 700. With a test relay the app
+    // uses that relay alone, and a storage root and keyring service of their own, so the
+    // accounts of its normal runs stay as they are.
+    static Configuration standard(const std::string& testRelay = {});
+
+    static bool isOnThisDevice(const std::string& relay);
 
     // Marmot refuses a root with a link anywhere in its path.
     static std::string canonicalPath(const std::string& path);
