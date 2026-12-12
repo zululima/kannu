@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <functional>
 #include <mutex>
 #include <random>
@@ -303,6 +304,16 @@ TEST(RelayIntegration, twoAccountsChatInAGroup) {
               [&] { return reads(bobView.get(), fromAlice, aliceAccount.id); });
     log.stage("Alice's text reached Bob");
 
+    // Marmot orders a chat by whole seconds, and two messages of one second showed in either
+    // order, so Bob's reply waits for the next second to be the newest.
+    Timestamp aliceSentAt = 0;
+    if (const auto received = bobView.get())
+        for (const auto& message : received->messages)
+            if (const auto* shown = textOf(message.content); shown && *shown == fromAlice)
+                aliceSentAt = message.sentAt;
+    while (static_cast<Timestamp>(std::time(nullptr)) <= aliceSentAt)
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+
     const std::string fromBob = "Moi Alice " + shortToken();
     bob.sendText(fromBob, groupId, bobAccount);
     waitUntil("Alice reads Bob's message",
@@ -318,16 +329,30 @@ TEST(RelayIntegration, twoAccountsChatInAGroup) {
         }
         return false;
     });
-    waitUntil("Bob's chat list previews the newest message", [&] {
-        auto chats = bobChats.get();
-        if (!chats) return false;
-        for (const auto& chat : *chats) {
-            if (chat.id != groupId || !chat.preview) continue;
-            const auto* shown = textOf(chat.preview->content);
-            return shown && *shown == fromBob;
-        }
-        return false;
-    });
+    std::string lastPreview = "no chat list";
+    try {
+        waitUntil("Bob's chat list previews the newest message", [&] {
+            auto chats = bobChats.get();
+            if (!chats) return false;
+            lastPreview = "no preview";
+            for (const auto& chat : *chats) {
+                if (chat.id != groupId || !chat.preview) continue;
+                const auto* shown = textOf(chat.preview->content);
+                lastPreview = (shown ? "\"" + *shown + "\"" : "not text") + " sent at " +
+                              std::to_string(chat.preview->sentAt);
+                return shown && *shown == fromBob;
+            }
+            return false;
+        });
+    } catch (const TimedOut&) {
+        std::string times;
+        if (auto view = bobView.get())
+            for (const auto& message : view->messages)
+                if (const auto* shown = textOf(message.content))
+                    times += " \"" + *shown + "\" at " + std::to_string(message.sentAt) + ";";
+        log.stage("Bob's chat list last previewed " + lastPreview + ". Bob's chat holds" + times);
+        throw;
+    }
 
     // What voice, screen sharing and the map will use: an app-defined event in the group.
     const std::uint64_t customKind = 4242;

@@ -213,10 +213,13 @@ event. The admin account owns it, so a key is added over SSH with no sudo. A lin
 `open-until <unix time>` lets every key in as a member until that time, for the relay test's
 throwaway accounts, and closes by itself.
 
-On 2026-12-12 the policy gave the expected answer to 34 checks of sample events, on this desktop
-and on the Pi, and a strfry running it carried both Linux relay tests, see
-[What the Linux tests showed](#what-the-linux-tests-showed). Not done yet: the policy installed
-in the Pi's own relay and Funnel switched on, both of which need the admin account's sudo.
+On 2026-12-12 the policy gave the expected answer to 34 checks of sample events, on the desktop
+and on the Pi. At 14:46 the kit's `setup.sh` installed it in the Pi's relay and switched on
+Funnel. Funnel's first start asked for an approval on Tailscale's admin page, which edited the
+tailnet's policy file to let its members use Funnel. From Akira's CachyOS desktop, which has no
+Tailscale, the relay's address resolved to Tailscale's Funnel servers and answered with its
+information document, and both Linux relay tests passed through it, see
+[What the Linux tests showed](#what-the-linux-tests-showed).
 
 What Funnel exposes, from Tailscale's Funnel page [34], read 2026-12-12:
 
@@ -836,6 +839,16 @@ On 2026-12-12, on the same desktop.
   then deferred, for `transport`, and the test stopped after 61 seconds with Alice's account
   still `publishing`. Not checked: whether Marmot publishes a deferred account once its key is
   on the list.
+- With the policy in the Pi's own relay and Funnel on, both relay tests passed five times out of
+  five over `wss://raspi5.tailfe8ffc.ts.net`, the chat test in 8.6 to 9.2 seconds in the three
+  runs that printed its time, while the member list was open for them. Through an SSH tunnel to
+  the same relay at `ws://127.0.0.1:7777` the chat test failed in 8 of the 31 runs whose end was
+  logged, each failure that printed its stage while waiting for Bob's chat list to preview
+  his reply. In each failure Alice's message and Bob's reply carried the same second, and Marmot
+  showed the reply before Alice's message in Bob's chat and kept Alice's as the preview. So
+  Marmot orders a chat by whole seconds, and two messages of one second can show in either
+  order, which a fast relay makes likely. The test now sends Bob's reply in the next second;
+  after that both tests passed 12 runs out of 12 through the tunnel.
 
 Not built: a narrow layout, translations, packaging and how an installed app finds
 `libmarmot_c.so` and `libkannu_webrtc.so`, sharing this device's screen and showing a shared one, the
@@ -964,8 +977,9 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
 ## Open
 
 - When the Pi relay replaces `relay.primal.net` in `defaultRelays`, and whether a public relay
-  stays beside it. Akira picked the Pi on 2026-12-12, see [The Pi relay](#the-pi-relay); it joins
-  `defaultRelays` once the relay test passes on it alone. On 2026-12-08 `relay.primal.net` took
+  stays beside it. Akira picked the Pi on 2026-12-12, see [The Pi relay](#the-pi-relay), and the
+  relay test passed on it alone the same day. As the default, it would refuse a new account until
+  its npub is on the member list, and the relay tests would need the list opened for them. On 2026-12-08 `relay.primal.net` took
   events so slowly that the voice room could not link two devices, see
   [What the tests showed](#what-the-tests-showed).
 - Which media server pictures and small files go to. MarmotKit and Marmot C send them as
@@ -980,6 +994,10 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
   see [Screen sharing](#screen-sharing). A test the same day ruled out the picker closing by
   itself, Return, Space and a moving pointer, and did not make it happen again. The picker
   keeps offering the display, so the risk of a pick nobody made stays.
+- Two messages of one second can show in either order, and the chat list can preview the older
+  one, as Marmot orders a chat by whole seconds, see
+  [What the Linux tests showed](#what-the-linux-tests-showed). Not checked: whether MarmotKit
+  orders the same on the Mac, and which order the chat view should show.
 - Whether the voice room's events and location updates should stay in each member's message
   database, where MarmotKit stores a custom event like a message. Every join leaves a join there,
   and an offer and an answer of about 1.3 kB each for every device already in the room. Not
