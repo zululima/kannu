@@ -342,9 +342,27 @@ KANNU_RELAY_TESTS=1 ctest --test-dir src/linux/build -R RelayIntegration -V
 ```
 
 A relay on this machine is taken as `ws://` at 127.0.0.1 or localhost, where the test turns on
-`Configuration::allowsLoopbackRelays`; `src/docs/design.md` has the rule. A relay on another
-machine is reached that way through an SSH tunnel, such as one to the Pi's relay, left running
-while the test runs:
+`Configuration::allowsLoopbackRelays`; `src/docs/design.md` has the rule. The test relay is
+nostr-rs-relay in a container of rootless Docker, which
+[src/docs/development.md](docs/development.md) sets up, reachable only from this machine. Start
+it and run the tests:
+
+```bash
+docker run -d --rm --init --name kannu-test-relay \
+  -p 127.0.0.1:7777:8080 scsibug/nostr-rs-relay && sleep 4 && \
+  KANNU_RELAY_TESTS=1 KANNU_TEST_RELAYS=ws://127.0.0.1:7777 \
+  ctest --test-dir src/linux/build -R RelayIntegration -V
+```
+
+Remove it afterwards, with the throwaway accounts it holds:
+
+```bash
+docker rm -f kannu-test-relay
+```
+
+A relay on another machine is reached that way through an SSH tunnel, such as one to the Pi's
+relay, left running while the test runs. The Pi's relay stores only what its member list lets
+in, see [The Pi relay](docs/design.md#the-pi-relay):
 
 ```bash
 ssh -N -L 7777:127.0.0.1:7777 raspi5

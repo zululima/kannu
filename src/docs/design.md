@@ -121,6 +121,12 @@ the Mac itself at `ws://127.0.0.1:7777`, with its data inside the container. On 
 relay tests passed on it: two accounts chatted in a group and linked in its voice room in 14
 seconds, and a key signed in a second time.
 
+The CachyOS desktop runs the same relay since 2026-12-12, in rootless Docker 29.10.1, whose daemon
+runs as Akira's own user. Akira, 2026-12-12: "also we should probably install docker on this
+machine", then "a, rootless Docker" over the `docker` group and Podman. The Linux relay test
+starts the container with `--rm` and removes it after, so its throwaway accounts go with it.
+`src/docs/development.md` has the setup.
+
 What MarmotKit takes as a relay, from MDK's source [24]:
 
 - Every relay needs TLS. `ws://` passes only for the device itself, 127.0.0.1 or localhost, and
@@ -849,6 +855,9 @@ On 2026-12-12, on the same desktop.
   Marmot orders a chat by whole seconds, and two messages of one second can show in either
   order, which a fast relay makes likely. The test now sends Bob's reply in the next second;
   after that both tests passed 12 runs out of 12 through the tunnel.
+- Both relay tests passed six runs out of six on nostr-rs-relay 0.10.0 in rootless Docker on
+  the desktop at `ws://127.0.0.1:7777`: the chat test with the voice room in 7.8 to 7.9 seconds,
+  the sign-in test in 1.7 to 1.8.
 
 Not built: a narrow layout, translations, packaging and how an installed app finds
 `libmarmot_c.so` and `libkannu_webrtc.so`, sharing this device's screen and showing a shared one, the

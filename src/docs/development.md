@@ -15,6 +15,53 @@ What a person does by hand once. The commands that generate the project, build a
   brew install xcodegen xcbeautify
   ```
 
+## Docker on Linux
+
+The Linux relay test runs its local relay in rootless Docker, whose daemon runs as the user. The
+`docker` group would do without it, but the Arch wiki calls its members root equivalent [1]. Set
+up on Akira's CachyOS desktop on 2026-12-12, at their "a, rootless Docker".
+
+1. Docker, RootlessKit and slirp4netns from Arch's repositories:
+
+   ```bash
+   sudo pacman -S --needed docker rootlesskit slirp4netns
+   ```
+
+2. The user units from the AUR package docker-rootless-extras [2], built from its git clone:
+
+   ```bash
+   git clone https://aur.archlinux.org/docker-rootless-extras.git \
+     ~/docker-rootless-extras && (cd ~/docker-rootless-extras && makepkg -si)
+   ```
+
+3. Check that `/etc/subuid` and `/etc/subgid` give the user a range. Each prints a line such as
+   `akira:100000:65536`, which `useradd` writes on Arch:
+
+   ```bash
+   grep "^$USER:" /etc/subuid /etc/subgid
+   ```
+
+4. Start Docker as the user, and on every login after:
+
+   ```bash
+   systemctl --user enable --now docker.socket
+   ```
+
+5. Point the `docker` command at it:
+
+   ```bash
+   docker context create rootless \
+     --docker "host=unix://$XDG_RUNTIME_DIR/docker.sock" && \
+     docker context use rootless
+   ```
+
+The system's own `docker.service` stays off.
+
+Sources:
+
+- [1] https://wiki.archlinux.org/title/Docker
+- [2] https://aur.archlinux.org/packages/docker-rootless-extras
+
 ## Signing
 
 The app is signed with Akira's own developer team, the one Mismeet uses (Akira, 2026-12-05: "Done,
