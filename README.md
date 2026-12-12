@@ -2,9 +2,8 @@
   <img src="src/assets/readme-banner.png" width="600" alt="kannu: one private space for a small group, with encrypted chat, a voice room, screen sharing and a live map">
 </p>
 
-Kannu runs on computer and phone. Chat and groups run on
-[Marmot](https://github.com/marmot-protocol/marmot), calls go device to device on WebRTC,
-encrypted end to end.
+Chat and groups run on [Marmot](https://github.com/marmot-protocol/marmot), calls go device to
+device on WebRTC, encrypted end to end.
 
 | Platform | Built with | State |
 | --- | --- | --- |
