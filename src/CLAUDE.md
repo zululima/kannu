@@ -39,7 +39,8 @@ docs are given from the root.
   - `scripts/`: `draw-icon.swift` draws the app icon, `sync-marmotkit.sh` moves to another
     MarmotKit release.
 - `src/linux/`: the C++ app for Linux on Qt 6, built with CMake. Chat and the voice room are
-  built: the library, the view models and the views. The app builds but has not been started yet.
+  built: the library, the view models and the views. The app was first started on 2026-12-12, on
+  the test relay.
   - `CMakeLists.txt`: the build. It downloads Marmot C and WebRTC into `src/linux/build/deps` and
     checks each archive against the SHA-256 it names.
   - `webrtc/`: `libkannu_webrtc.so`, a CMake project of its own built with clang, which seals

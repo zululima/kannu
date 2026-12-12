@@ -635,8 +635,8 @@ share to more than one device, and two devices on different networks.
 ## The Linux app
 
 Started on 2026-12-08 with its library, `kannu_core` under `src/linux/`, which chats through
-Marmot C. Since 2026-12-09 it has view models, QML views and an app target, which is built but has
-not been started. Since 2026-12-10 it has the voice room, on WebRTC, tested between engines in one
+Marmot C. Since 2026-12-09 it has view models, QML views and an app target, which was first
+started on 2026-12-12, on the test relay. Since 2026-12-10 it has the voice room, on WebRTC, tested between engines in one
 process and between two accounts over a relay, not yet with the Mac. The plan below is Claude's of 2026-12-08, written on the Mac. The
 column Checked holds what a session on Akira's CachyOS desktop found the same evening, by the
 command, file or source it names. The desktop runs KDE Plasma 6.8.4 (`plasmashell --version`).
@@ -688,7 +688,7 @@ All rows: Claude, 2026-12-08, apart from those that name 2026-12-09 or 2026-12-1
 | Style | 2026-12-09: the app sets no style and is a `QApplication`. On Plasma, plasma-integration's platform theme then sets `org.kde.desktop` from qqc2-desktop-style, or `org.kde.union` when the widget style in `kdeglobals` is Union; a `QGuiApplication` would get `org.kde.breeze`. `QT_QUICK_CONTROLS_STYLE` overrides it. Elsewhere Qt's own default applies. Installed here: `qqc2-desktop-style 6.32.0-1`, `qqc2-breeze-style 6.8.4-1`, `union 6.8.4-1`, `kirigami 6.32.0-1`, and Qt's Basic, Fusion, Material, Universal, Imagine and FluentWinUI3. This desktop's widget style is Breeze (`widgetStyle=Breeze` in `~/.config/kdeglobals`), so the app gets `org.kde.desktop` | So the desktop's own style and colour scheme apply on KDE Plasma. `KdePlatformTheme::setQtQuickControlsTheme` in plasma-integration 6.8.4 [25] |
 | Buttons and colours | 2026-12-09: every button shows its text, with an icon from the theme beside it where one fits. The views set two colours of their own: the message bubbles' tints and Breeze's negative red, `#da4453`, for a message not sent and a wrong key | Under Fusion with no icon theme, icon-only buttons were drawn empty. A Page's palette left the colour scheme's text colour out: text coloured from it came out near black on Breeze Dark |
 | Window | 2026-12-09: at least 560 pixels wide, with the chat list and the open conversation side by side, at least 240 and 280 wide | There is no narrow layout yet |
-| App | 2026-12-09: the executable `kannu`, `app/main.cpp`, which hands `SessionModel` a `KannuClient` over `Configuration::standard()`. Built, never started in the session that made it | Started for real it opens a window and reaches the keyring |
+| App | 2026-12-09: the executable `kannu`, `app/main.cpp`, which hands `SessionModel` a `KannuClient` over `Configuration::standard()`. Built, never started in the session that made it. First started on 2026-12-12, see [What the Linux tests showed](#what-the-linux-tests-showed) | Started for real it opens a window and reaches the keyring |
 | Pictures of the views | 2026-12-09: `kannu_view_shots`, which loads each screen over the fake service with sample data under the offscreen platform and Qt's software renderer and saves a PNG of it. It sets `org.kde.desktop` itself unless `QT_QUICK_CONTROLS_STYLE` names another, and the Breeze icons | The offscreen platform loads no platform theme, so nothing else would pick the style the app gets on Plasma |
 | WebRTC | Behind one shared library of Kannu's own that exports C functions only. It is built with clang against WebRTC's libc++, with every symbol of `libwebrtc.a` hidden (`-Wl,--exclude-libs,ALL`). Qt, `kannu_core` and the app use the system's libstdc++ | Two standard libraries meet in one program. Linked straight into a Qt program, WebRTC's `operator new` and `operator delete` became the program's, for Qt too (`nm -D` showed `_Znwm` and `_ZdlPv` exported). Sealed, the library exported one symbol. LiveKit's build script calls the libc++ an ABI contract: libstdc++ lays out `std::span` differently [20] |
 | The sealed library | 2026-12-10: `libkannu_webrtc.so` from `src/linux/webrtc/`, a CMake project of its own that the main build runs through `ExternalProject` with clang, so `kannu_core` and the app stay on GCC. CMake downloads the archive into `src/linux/build/deps` and checks its SHA-256. The library links with `-nostdlib++`, a version script that exports `kannu_call_*` alone, `-z defs` and `--gc-sections`. Its C API in `kannu_webrtc.h`: an engine with options, start, stop, mute, offer, answer, accept, close and audio counters per link, link states through a callback, and strings the caller frees with `kannu_call_string_free` | One CMake project has one C++ compiler. Only C types cross the boundary, so no `std::string` of one library reaches the other. `-z defs` makes a symbol the library lacks a link error instead of a fault at run time |
@@ -858,13 +858,23 @@ On 2026-12-12, on the same desktop.
 - Both relay tests passed six runs out of six on nostr-rs-relay 0.10.0 in rootless Docker on
   the desktop at `ws://127.0.0.1:7777`: the chat test with the voice room in 7.8 to 7.9 seconds,
   the sign-in test in 1.7 to 1.8.
+- The app started for the first time, at Akira's "Yes, start it", as
+  `kannu --test-relay ws://127.0.0.1:7777` on that relay, driven through its accessibility
+  interface (AT-SPI) with `QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1`. The window showed the welcome
+  screen. Create a new key opened the empty chat list within 8 seconds, with no dialog: the
+  key went into KWallet's wallet `kdewallet` as one item of the service `app.kannu.test`, the
+  data into `~/.local/share/kannu/marmot-test` (2.7 MB), and the relay received the account's
+  kinds 0, 3, 10002, 10050 and 30443. Your key showed the generated name and the 63-character
+  npub, read-only, with Copy. The app printed nothing and quit on SIGTERM. Not checked: how the
+  window looks, since it opened behind a full-screen game; a second start reading the key back
+  from KWallet; a group, a chat and the voice room in the app.
 
 Not built: a narrow layout, translations, packaging and how an installed app finds
 `libmarmot_c.so` and `libkannu_webrtc.so`, sharing this device's screen and showing a shared one, the
 map, a choice of microphone and speaker, the voice room's log in the app, the test in which an
 account of the Linux library chats with the Mac app, and the one in which a Linux device and the
-Mac link in a voice room. Not checked: the app started for real, with a window, the keyring, the
-relays, the microphone and the speakers; that the link to the Mac works with its DTLS key
+Mac link in a voice room. Not checked: the app's second start, its microphone and speakers, and
+its main account outside the test relay; that the link to the Mac works with its DTLS key
 exchange, see the WebRTC row above; whether WebRTC decodes pictures that arrive on the video
 section with nothing to draw them; the dialogs opened inside the window, whose views the pictures
 show alone; keyboard use and screen readers.
