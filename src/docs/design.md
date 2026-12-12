@@ -865,16 +865,20 @@ On 2026-12-12, on the same desktop.
   key went into KWallet's wallet `kdewallet` as one item of the service `app.kannu.test`, the
   data into `~/.local/share/kannu/marmot-test` (2.7 MB), and the relay received the account's
   kinds 0, 3, 10002, 10050 and 30443. Your key showed the generated name and the 63-character
-  npub, read-only, with Copy. The app printed nothing and quit on SIGTERM. Not checked: how the
-  window looks, since it opened behind a full-screen game; a second start reading the key back
-  from KWallet; a group, a chat and the voice room in the app.
+  npub, read-only, with Copy. The app printed nothing and quit on SIGTERM.
+- A second start the same day, at Akira's "Yes, start it", read the key back from KWallet with
+  no dialog and opened the same account's chat list, Brisk Elk with the same npub. The relay was
+  a new container, emptied since the first start, and in 63 seconds the app connected to it five
+  times and published nothing, so the account's events, its key package among them, were not on
+  it. Not checked: whether Marmot publishes them again later, or after a relay comes back
+  emptied; how the window looks; a group, a chat and the voice room in the app.
 
 Not built: a narrow layout, translations, packaging and how an installed app finds
 `libmarmot_c.so` and `libkannu_webrtc.so`, sharing this device's screen and showing a shared one, the
 map, a choice of microphone and speaker, the voice room's log in the app, the test in which an
 account of the Linux library chats with the Mac app, and the one in which a Linux device and the
-Mac link in a voice room. Not checked: the app's second start, its microphone and speakers, and
-its main account outside the test relay; that the link to the Mac works with its DTLS key
+Mac link in a voice room. Not checked: the app's microphone and speakers, and its main account
+outside the test relay; that the link to the Mac works with its DTLS key
 exchange, see the WebRTC row above; whether WebRTC decodes pictures that arrive on the video
 section with nothing to draw them; the dialogs opened inside the window, whose views the pictures
 show alone; keyboard use and screen readers.
@@ -1013,6 +1017,9 @@ cannot connect directly, store releases, and what [The voice room](#the-voice-ro
   see [Screen sharing](#screen-sharing). A test the same day ruled out the picker closing by
   itself, Return, Space and a moving pointer, and did not make it happen again. The picker
   keeps offering the display, so the risk of a pick nobody made stays.
+- Whether an account publishes its events again to a relay that lost them, such as the Pi's after
+  a restore: the Linux app's second start on 2026-12-12 published nothing to an emptied relay in
+  63 seconds, see [What the Linux tests showed](#what-the-linux-tests-showed).
 - Two messages of one second can show in either order, and the chat list can preview the older
   one, as Marmot orders a chat by whole seconds, see
   [What the Linux tests showed](#what-the-linux-tests-showed). Not checked: whether MarmotKit
